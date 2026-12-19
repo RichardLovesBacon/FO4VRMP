@@ -1,0 +1,29 @@
+# Build output, and the presets with this machine's paths
+/build*/
+/out/
+CMakeUserPresets*.json
+
+# Visual Studio
+.vs/
+*.user
+*.suo
+*.aps
+*.VC.db
+*.VC.opendb
+ipch/
+*.binlog
+
+# VS Code: only the shared settings are kept
+.vscode/*
+!.vscode/settings.json
+
+# Python tools
+__pycache__/
+*.pyc
+
+# Release archives
+*.7z
+*.zip
+
+# Local Linux tools (cmake, zig) for host-side tests
+.venv/

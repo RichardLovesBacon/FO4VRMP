@@ -1,0 +1,40 @@
+{
+  "version": 3,
+  "configurePresets": [
+    {
+      "name": "custom",
+      "cacheVariables": {
+        "POST_BUILD_COPY_PLUGIN": true,
+        "COPY_PLUGIN_CONFIGURATIONS": "all",
+        "COPY_PLUGIN_BASE_PATH": "C:/Program Files (x86)/Steam/steamapps/common/Fallout 4 VR/Data",
+        "F4VR_COMMON_FRAMEWORK_PATH": ""
+      },
+      "inherits": "default"
+    }
+  ],
+  "buildPresets": [
+    {
+      "name": "custom-debug",
+      "configurePreset": "custom",
+      "configuration": "Debug"
+    },
+    {
+      "name": "custom-release",
+      "configurePreset": "custom",
+      "configuration": "Release"
+    },
+    {
+      "name": "custom-package",
+      "configurePreset": "custom",
+      "configuration": "Release",
+      "targets": [
+        "package_mod"
+      ]
+    },
+    {
+      "name": "custom-tracy",
+      "configurePreset": "custom",
+      "configuration": "Tracy"
+    }
+  ]
+}

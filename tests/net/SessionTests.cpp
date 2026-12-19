@@ -1,0 +1,89 @@
+#include <chrono>
+#include <functional>
+#include <thread>
+
+#include "TestHelpers.h"
+#include "net/Session.h"
+
+using namespace fo4vrmp::net;
+using namespace fo4vrmp::net::test;
+
+// Real ENet links over this machine's loopback, on a port unlikely to be in use
+
+namespace
+{
+    constexpr std::uint16_t TEST_PORT = 47960;
+
+    // Polls both sessions until `done` is true, for up to 3 seconds; returns whether it got there
+    bool pumpUntil(Session& a, Session& b, std::vector<Session::Event>& aEvents, std::vector<Session::Event>& bEvents, const std::function<bool()>& done)
+    {
+        const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(3);
+        while (std::chrono::steady_clock::now() < deadline) {
+            for (auto& e : a.poll()) {
+                aEvents.push_back(std::move(e));
+            }
+            for (auto& e : b.poll()) {
+                bEvents.push_back(std::move(e));
+            }
+            if (done()) {
+                return true;
+            }
+            std::this_thread::sleep_for(std::chrono::milliseconds(5));
+        }
+        return false;
+    }
+
+    template <typename T>
+    const T* find(const std::vector<Session::Event>& events)
+    {
+        for (const auto& e : events) {
+            if (const auto* t = std::get_if<T>(&e)) {
+                return t;
+            }
+        }
+        return nullptr;
+    }
+}
+
+TEST_CASE("Session: host and join link up, trade names and poses, and see the other leave")
+{
+    Session host;
+    Session join;
+    std::string error;
+    REQUIRE(host.start({ .mode = Session::Mode::Host, .port = TEST_PORT, .name = "Hosty" }, error));
+    REQUIRE(join.start({ .mode = Session::Mode::Join, .address = "127.0.0.1", .port = TEST_PORT, .name = "Joiny" }, error));
+
+    std::vector<Session::Event> hostEvents;
+    std::vector<Session::Event> joinEvents;
+    REQUIRE(pumpUntil(host, join, hostEvents, joinEvents, [&] { return host.isConnected() && join.isConnected(); }));
+    REQUIRE(find<Session::Connected>(hostEvents)->name == "Joiny");
+    REQUIRE(find<Session::Connected>(joinEvents)->name == "Hosty");
+
+    const PoseFrame sent = poseAt(1, 1234, 42.0f, 0x3C);
+    join.sendPose(sent);
+    REQUIRE(pumpUntil(host, join, hostEvents, joinEvents, [&] { return find<Session::PoseReceived>(hostEvents) != nullptr; }));
+    REQUIRE(find<Session::PoseReceived>(hostEvents)->frame == sent);
+
+    join.stop();
+    REQUIRE_FALSE(join.isRunning());
+    REQUIRE(pumpUntil(host, join, hostEvents, joinEvents, [&] { return find<Session::Disconnected>(hostEvents) != nullptr; }));
+    REQUIRE_FALSE(host.isConnected());
+}
+
+TEST_CASE("Session: two hosts can't share a port")
+{
+    Session first;
+    Session second;
+    std::string error;
+    REQUIRE(first.start({ .mode = Session::Mode::Host, .port = TEST_PORT + 1 }, error));
+    REQUIRE_FALSE(second.start({ .mode = Session::Mode::Host, .port = TEST_PORT + 1 }, error));
+    REQUIRE_FALSE(error.empty());
+}
+
+TEST_CASE("Session: sending while not linked does nothing")
+{
+    Session session;
+    session.sendPose(poseAt(0, 0, 0.0f));
+    REQUIRE(session.poll().empty());
+    REQUIRE_FALSE(session.isConnected());
+}

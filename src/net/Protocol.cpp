@@ -1,0 +1,247 @@
+#include "net/Protocol.h"
+
+#include <algorithm>
+#include <bit>
+#include <cmath>
+#include <cstring>
+#include <type_traits>
+
+namespace fo4vrmp::net
+{
+    namespace
+    {
+        constexpr std::size_t TRANSFORM_SIZE = 7 * 4;
+        constexpr std::size_t POSE_SIZE = 3 * 4 + 4 * TRANSFORM_SIZE;
+
+        class Writer
+        {
+        public:
+            void u8(std::uint8_t v) { _out.push_back(v); }
+
+            void u32(std::uint32_t v)
+            {
+                for (int i = 0; i < 4; ++i) {
+                    _out.push_back(static_cast<std::uint8_t>(v >> (8 * i)));
+                }
+            }
+
+            void f32(float v) { u32(std::bit_cast<std::uint32_t>(v)); }
+
+            void vec3(const Vec3& v)
+            {
+                f32(v.x);
+                f32(v.y);
+                f32(v.z);
+            }
+
+            void quat(const Quat& q)
+            {
+                f32(q.x);
+                f32(q.y);
+                f32(q.z);
+                f32(q.w);
+            }
+
+            void transform(const Transform& t)
+            {
+                vec3(t.pos);
+                quat(t.rot);
+            }
+
+            void bytes(const void* data, std::size_t size)
+            {
+                const auto* p = static_cast<const std::uint8_t*>(data);
+                _out.insert(_out.end(), p, p + size);
+            }
+
+            std::vector<std::uint8_t> take() { return std::move(_out); }
+
+        private:
+            std::vector<std::uint8_t> _out;
+        };
+
+        // Reads from a span; after any read past the end, ok() is false and every read gives zero
+        class Reader
+        {
+        public:
+            explicit Reader(std::span<const std::uint8_t> in) :
+                _in(in)
+            {}
+
+            bool ok() const { return _ok; }
+            std::size_t remaining() const { return _ok ? _in.size() - _pos : 0; }
+
+            std::uint8_t u8()
+            {
+                if (!need(1)) {
+                    return 0;
+                }
+                return _in[_pos++];
+            }
+
+            std::uint32_t u32()
+            {
+                if (!need(4)) {
+                    return 0;
+                }
+                std::uint32_t v = 0;
+                for (int i = 0; i < 4; ++i) {
+                    v |= static_cast<std::uint32_t>(_in[_pos++]) << (8 * i);
+                }
+                return v;
+            }
+
+            float f32() { return std::bit_cast<float>(u32()); }
+
+            Vec3 vec3()
+            {
+                const float x = f32();
+                const float y = f32();
+                const float z = f32();
+                return { x, y, z };
+            }
+
+            Quat quat()
+            {
+                const float x = f32();
+                const float y = f32();
+                const float z = f32();
+                const float w = f32();
+                return { x, y, z, w };
+            }
+
+            Transform transform()
+            {
+                const Vec3 pos = vec3();
+                const Quat rot = quat();
+                return { pos, rot };
+            }
+
+            std::string string(std::size_t size)
+            {
+                if (!need(size)) {
+                    return {};
+                }
+                std::string s(reinterpret_cast<const char*>(_in.data() + _pos), size);
+                _pos += size;
+                return s;
+            }
+
+        private:
+            bool need(std::size_t n)
+            {
+                if (!_ok || _in.size() - _pos < n) {
+                    _ok = false;
+                    return false;
+                }
+                return true;
+            }
+
+            std::span<const std::uint8_t> _in;
+            std::size_t _pos = 0;
+            bool _ok = true;
+        };
+
+        void writeHeader(Writer& w, PacketType type)
+        {
+            w.u32(PROTOCOL_MAGIC);
+            w.u8(PROTOCOL_VERSION);
+            w.u8(static_cast<std::uint8_t>(type));
+        }
+
+        bool isFinite(const Transform& t)
+        {
+            for (const float f : { t.pos.x, t.pos.y, t.pos.z, t.rot.x, t.rot.y, t.rot.z, t.rot.w }) {
+                if (!std::isfinite(f)) {
+                    return false;
+                }
+            }
+            return true;
+        }
+    }
+
+    std::vector<std::uint8_t> encode(const Packet& packet)
+    {
+        Writer w;
+        std::visit(
+            [&w]<typename T>(const T& p) {
+                if constexpr (std::is_same_v<T, Hello>) {
+                    writeHeader(w, PacketType::Hello);
+                    const std::size_t size = std::min(p.name.size(), MAX_NAME_LENGTH);
+                    w.u8(static_cast<std::uint8_t>(size));
+                    w.bytes(p.name.data(), size);
+                } else if constexpr (std::is_same_v<T, PoseFrame>) {
+                    writeHeader(w, PacketType::Pose);
+                    w.u32(p.seq);
+                    w.u32(p.senderTimeMs);
+                    w.u32(p.spaceId);
+                    w.transform(p.body);
+                    w.transform(p.head);
+                    w.transform(p.leftHand);
+                    w.transform(p.rightHand);
+                } else {
+                    writeHeader(w, PacketType::Bye);
+                }
+            },
+            packet);
+        return w.take();
+    }
+
+    std::optional<Packet> decode(std::span<const std::uint8_t> bytes)
+    {
+        Reader r(bytes);
+        const std::uint32_t magic = r.u32();
+        const std::uint8_t version = r.u8();
+        const auto type = static_cast<PacketType>(r.u8());
+        if (!r.ok() || magic != PROTOCOL_MAGIC) {
+            return std::nullopt;
+        }
+
+        if (type == PacketType::Hello) {
+            Hello hello;
+            hello.protocolVersion = version;
+            const std::size_t size = r.u8();
+            if (size > MAX_NAME_LENGTH) {
+                return std::nullopt;
+            }
+            hello.name = r.string(size);
+            if (!r.ok() || r.remaining() != 0) {
+                return std::nullopt;
+            }
+            return hello;
+        }
+
+        if (version != PROTOCOL_VERSION) {
+            return std::nullopt;
+        }
+
+        switch (type) {
+        case PacketType::Pose:
+            {
+                if (r.remaining() != POSE_SIZE) {
+                    return std::nullopt;
+                }
+                PoseFrame f;
+                f.seq = r.u32();
+                f.senderTimeMs = r.u32();
+                f.spaceId = r.u32();
+                f.body = r.transform();
+                f.head = r.transform();
+                f.leftHand = r.transform();
+                f.rightHand = r.transform();
+                // a NaN would spread through the smoothing and into the game's scene graph
+                if (!r.ok() || !isFinite(f.body) || !isFinite(f.head) || !isFinite(f.leftHand) || !isFinite(f.rightHand)) {
+                    return std::nullopt;
+                }
+                return f;
+            }
+        case PacketType::Bye:
+            if (r.remaining() != 0) {
+                return std::nullopt;
+            }
+            return Bye{};
+        default:
+            return std::nullopt;
+        }
+    }
+}

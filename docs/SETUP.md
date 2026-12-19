@@ -1,0 +1,120 @@
+# Setting up, building and testing FO4VR Multiplayer
+
+From a Windows PC with Fallout 4 VR to two players seeing each other, one step at a time. Each step ends with
+what you should see. If you see something else, stop there and send the log
+(`Documents\My Games\Fallout4VR\F4SE\FO4VRMP.log`) and a description or short clip of what happened.
+
+## 1. Install the tools (once)
+
+1. **Git:** <https://git-scm.com/download/win>. The default options are fine.
+2. **Visual Studio 2026 Community:** <https://visualstudio.microsoft.com/>. In the installer, tick the
+   **Desktop development with C++** workload.
+3. **CMake 4.2 or newer:** <https://cmake.org/download/>, the Windows x64 installer. Tick "Add CMake to the PATH".
+   (Visual Studio's own CMake is too old for the framework.)
+4. **vcpkg**, the library manager. Open **PowerShell** and run:
+
+   ```powershell
+   git clone https://github.com/microsoft/vcpkg C:\vcpkg
+   C:\vcpkg\bootstrap-vcpkg.bat
+   setx VCPKG_ROOT C:\vcpkg
+   ```
+
+   Close PowerShell and open a new one, so it sees `VCPKG_ROOT`.
+
+## 2. Set up the game (once)
+
+1. **Fallout 4 VR** from Steam, version 1.2.72 (the current one).
+2. **F4SEVR**, the script extender: <https://f4se.silverlock.org/>. Copy its files into the game folder (where
+   `Fallout4VR.exe` is) and start the game with `f4sevr_loader.exe` from now on. If F4SEVR doesn't load, no plugin will.
+3. **VR Address Library for F4SEVR**, from Nexus Mods (search for its name). Install it with your mod manager, or copy
+   its `Data` folder into the game folder.
+4. Optional: **Mods Config FO4 VR**, which puts this mod's settings on a page in the game's menu.
+
+## 3. Get the code and build it
+
+```powershell
+git clone --recurse-submodules <the repository's URL> C:\dev\fo4vr-mp
+cd C:\dev\fo4vr-mp
+copy docs\user-presets.example.json CMakeUserPresets.json
+notepad CMakeUserPresets.json
+```
+
+In Notepad, check `COPY_PLUGIN_BASE_PATH`: it is where each build copies the mod. Use your game's `Data` folder, or
+your Mod Organizer 2 mod folder for it (`.../mods/FO4VR Multiplayer`). Use forward slashes `/`. Save and close.
+
+Then build:
+
+```powershell
+cmake --preset custom
+cmake --build --preset custom-release
+ctest --test-dir build -C Release
+```
+
+The first `cmake --preset custom` takes a while (10-30 minutes): vcpkg builds the libraries. The last line runs the
+unit tests; they should all pass. The build copies `FO4VRMP.dll` to `<your path>\F4SE\Plugins\`.
+
+To open it in Visual Studio instead: open `build\FO4VRMP.slnx`, pick **Release**, and build the solution.
+
+## 4. Test in the game, one step at a time
+
+The settings file is `Documents\My Games\Fallout4VR\Mods_Config\FO4VRMP\FO4VRMP.toml`. It appears after the first run,
+and changes to it apply while the game runs: save it and the mod picks it up.
+
+### Step 1: the mod loads
+
+Start the game with `f4sevr_loader.exe`.
+
+**You should see:** "FO4VR Multiplayer 0.1.0 loaded" in the top left once the main menu is up, and `FO4VRMP.log`
+starting with "FO4VRMP loaded". If not, check `Documents\My Games\Fallout4VR\F4SE\f4sevr.log` for a line about
+`FO4VRMP.dll`.
+
+### Step 2: the mirror test (no network)
+
+Load a save outdoors, somewhere quiet. In `FO4VRMP.toml`, set `sMode = "mirror"` and save.
+
+**You should see:** a copy of your character appear about 2 m in front of you, facing you. It follows you as you walk
+and turn. Its head turns as you turn yours, and its arms reach where your hands are (as you see them from the front).
+
+Things that may go wrong, and what they tell me:
+
+- Nothing appears: the log says why ("no NPC ..." or "placing NPC ... failed").
+- It appears but stands still, or slides back to one place: moving it each frame doesn't stick.
+- It moves, but the head or arms don't, or twist the wrong way: the bone handling needs adjusting. Try
+  `bDriveBones = false` to check the body alone.
+
+Set `sMode = "off"` and save: the copy should disappear.
+
+### Step 3: fakepeer (one PC, through the network)
+
+`fakepeer` is a small program that acts as a second player: it walks in a circle around you and waves. The build
+puts it at `build\Release\fakepeer.exe`.
+
+1. In `FO4VRMP.toml`: `sMode = "host"`, then save. The game says "hosting on port 27960".
+2. In PowerShell: `build\Release\fakepeer.exe --join 127.0.0.1`. Windows may ask about the firewall: allow it.
+
+**You should see:** "FakePeer linked" in the game, then a character walking in a circle around you, about 2 m away,
+waving its right hand. fakepeer prints where you are every 5 seconds. Go through a door: it disappears during the load and
+comes back inside, as fakepeer always copies where you are. Close fakepeer
+(Ctrl+C): after a few seconds the game says the link was lost and the character disappears.
+
+### Step 4: two players
+
+Both of you install the mod, the same version.
+
+- **The host:** `sMode = "host"`. Your router must forward UDP port 27960 to your PC, unless you both use
+  [Tailscale](https://tailscale.com/) (free, simplest: no router changes; use the host's `100.x.x.x` address).
+- **The other player:** `sMode = "join"` and `sAddress = "<the host's address>"`.
+- Both: set `sPlayerName`.
+
+**You should see:** "<name> linked", and once you are both in the same place (the same interior, or both outdoors in
+the Commonwealth), each other's character, moving with you. Tell me how smooth it looks: `iSmoothingDelayMs` trades
+smoothness for delay.
+
+## Known limits of phase 1
+
+- Only bodies are shared. Each player has their own enemies, NPCs, quests and loot.
+- The other player looks like your own character (the NPC is a copy of the player's base form). `sAvatarPlugin` and
+  `iAvatarFormID` can point at any other NPC.
+- Their character is placed in your world, so a save made while they're linked may keep a copy of it. Unlink
+  (`sMode = "off"`) before saving to be safe.
+- Hands follow the controllers' positions, not yet their rotation, and fingers don't move.

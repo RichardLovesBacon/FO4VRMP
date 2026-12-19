@@ -1,0 +1,55 @@
+#pragma once
+
+#include "Config.h"
+#include "core/ModBase.h"
+#include "game/RemoteAvatar.h"
+#include "net/PoseBuffer.h"
+#include "net/Session.h"
+
+namespace fo4vrmp
+{
+    class FO4VRMP : public ModBase
+    {
+    public:
+        FO4VRMP() :
+            ModBase(Version::PROJECT, Version::NAME, &g_config, { .trampolineAllocationSize = 64, .setupMainGameLoop = true })
+        {}
+
+    protected:
+        virtual void onModLoaded(const F4SE::LoadInterface* f4SE) override;
+        virtual void onGameLoaded() override;
+        virtual void onGameSessionLoaded() override;
+        virtual void onGameSessionUnloading() override;
+        virtual void onFrameUpdate() override;
+
+    private:
+        // the settings the running link was started with, to see when the config changes them
+        struct LinkSettings
+        {
+            Mode mode = Mode::Off;
+            std::string address;
+            std::uint16_t port = 0;
+            std::string playerName;
+            int smoothingDelayMs = 0;
+
+            bool operator==(const LinkSettings&) const = default;
+        };
+
+        void applyConfig();
+        void handleNetworkEvents(std::uint64_t nowMs);
+        void sendLocalPose(const std::optional<net::PoseFrame>& local, std::uint64_t nowMs);
+
+        net::Session _session;
+        net::PoseBuffer _remotePoses;
+        RemoteAvatar _avatar;
+
+        LinkSettings _link;
+        std::string _peerName;
+        std::uint32_t _sendSeq = 0;
+        std::uint64_t _nextSendMs = 0;
+        std::uint64_t _lastSpaceWarningMs = 0;
+    };
+
+    // The mod's one instance: constructing it makes it ModBase::get(), which the F4SE exports call
+    inline FO4VRMP g_fo4vrmp;
+}

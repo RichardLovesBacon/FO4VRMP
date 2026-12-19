@@ -1,0 +1,260 @@
+{
+  "minSchemaVersion": 1,
+  "modName": "FO4VRMP",
+  "displayName": "FO4VR Multiplayer",
+  "help": "See and be seen by another Fallout 4 VR player in your world.",
+  "category": "VR",
+  "specVersion": 1,
+  "f4sePluginRequirements": [
+    "FO4VRMP"
+  ],
+  "files": {
+    "config": {
+      "format": "toml",
+      "root": "myGames",
+      "path": "Mods_Config/FO4VRMP/FO4VRMP.toml",
+      "pathFromClientState": "configFile"
+    }
+  },
+  "defaultFile": "config",
+  "applies": "live",
+  "content": [
+    {
+      "type": "text",
+      "text": "<font color='#AAAAAA' size=13>Version: {clientState:modVersion}</font>",
+      "html": true
+    },
+    {
+      "type": "section",
+      "text": "About",
+      "content": [
+        {
+          "type": "text",
+          "text": "Links two players over the network. Each sees the other as a character that walks where they walk, and whose head and hands follow their headset and controllers. One player hosts, the other joins. Only bodies are shared: enemies, quests and the rest of the world stay each player's own."
+        }
+      ]
+    },
+    {
+      "type": "spacer"
+    },
+    {
+      "type": "section",
+      "text": "Developer",
+      "isCollapsible": true,
+      "collapsed": true,
+      "content": [
+        {
+          "type": "stepper",
+          "valueType": "int",
+          "text": "Log level",
+          "help": "How much the mod writes to its log.",
+          "default": 2,
+          "valueOptions": {
+            "options": [
+              {
+                "value": 2,
+                "text": "Info",
+                "help": "The basic log."
+              },
+              {
+                "value": 1,
+                "text": "Debug",
+                "help": "More logs, to find a problem."
+              },
+              {
+                "value": 0,
+                "text": "Trace",
+                "help": "A lot of logs, every frame. Slows the game."
+              }
+            ]
+          },
+          "storage": {
+            "path": [
+              "Debug",
+              "iLogLevel"
+            ]
+          }
+        },
+        {
+          "type": "switcher",
+          "valueType": "bool",
+          "text": "Debug draw",
+          "help": "Draws the mod's debug overlay in the world.",
+          "default": true,
+          "storage": {
+            "path": [
+              "Debug",
+              "bDebugDrawEnabled"
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "pages": [
+    {
+      "pageDisplayName": "General",
+      "help": "How to link to the other player.",
+      "content": [
+        {
+          "type": "dropdown",
+          "valueType": "string",
+          "text": "Mode",
+          "help": "Host, join, a mirror test with no network, or off. A change links again at once.",
+          "default": "off",
+          "valueOptions": {
+            "options": [
+              {
+                "value": "off",
+                "text": "Off",
+                "help": "No link and no other player."
+              },
+              {
+                "value": "host",
+                "text": "Host",
+                "help": "Wait for the other player to join."
+              },
+              {
+                "value": "join",
+                "text": "Join",
+                "help": "Link to the host at the address below."
+              },
+              {
+                "value": "mirror",
+                "text": "Mirror test",
+                "help": "No network: a copy of you stands in front of you."
+              }
+            ]
+          },
+          "storage": {
+            "path": [
+              "FO4VRMP",
+              "sMode"
+            ]
+          }
+        },
+        {
+          "type": "textinput",
+          "valueType": "string",
+          "text": "Host address",
+          "help": "For Join: the host's IP address or name.",
+          "default": "127.0.0.1",
+          "valueOptions": {
+            "allowEmpty": false,
+            "maxLength": 64
+          },
+          "storage": {
+            "path": [
+              "FO4VRMP",
+              "sAddress"
+            ]
+          }
+        },
+        {
+          "type": "textinput",
+          "valueType": "int",
+          "text": "Port",
+          "help": "The UDP port the host listens on.",
+          "default": 27960,
+          "valueOptions": {
+            "min": 1,
+            "max": 65535
+          },
+          "storage": {
+            "path": [
+              "FO4VRMP",
+              "iPort"
+            ]
+          }
+        },
+        {
+          "type": "textinput",
+          "valueType": "string",
+          "text": "Your name",
+          "help": "What the other player sees you called.",
+          "default": "Player",
+          "valueOptions": {
+            "allowEmpty": false,
+            "maxLength": 32
+          },
+          "storage": {
+            "path": [
+              "FO4VRMP",
+              "sPlayerName"
+            ]
+          }
+        },
+        {
+          "type": "slider",
+          "valueType": "int",
+          "text": "Smoothing delay",
+          "help": "How far behind the other player their body moves: more is smoother on a poor link.",
+          "default": 100,
+          "valueOptions": {
+            "min": 0,
+            "max": 500,
+            "step": 10
+          },
+          "display": {
+            "unit": "ms"
+          },
+          "storage": {
+            "path": [
+              "FO4VRMP",
+              "iSmoothingDelayMs"
+            ]
+          }
+        },
+        {
+          "type": "slider",
+          "valueType": "int",
+          "text": "Send rate",
+          "help": "How many times a second your pose is sent.",
+          "default": 30,
+          "valueOptions": {
+            "min": 10,
+            "max": 90,
+            "step": 5
+          },
+          "storage": {
+            "path": [
+              "FO4VRMP",
+              "iSendRateHz"
+            ]
+          }
+        },
+        {
+          "type": "switcher",
+          "valueType": "bool",
+          "text": "Head and arms follow",
+          "help": "Move the other player's head and arms with their headset and controllers.",
+          "default": true,
+          "storage": {
+            "path": [
+              "FO4VRMP",
+              "bDriveBones"
+            ]
+          }
+        },
+        {
+          "type": "slider",
+          "valueType": "float",
+          "text": "Mirror distance",
+          "help": "How far in front of you your copy stands in the mirror test (70 is about 1 m).",
+          "default": 140.0,
+          "valueOptions": {
+            "min": 50.0,
+            "max": 400.0,
+            "step": 10.0
+          },
+          "storage": {
+            "path": [
+              "FO4VRMP",
+              "fMirrorDistance"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

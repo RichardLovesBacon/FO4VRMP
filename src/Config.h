@@ -1,0 +1,44 @@
+#pragma once
+
+#include "Resources.h"
+#include "core/common/CommonUtils.h"
+#include "core/config/ConfigBase.h"
+
+namespace fo4vrmp
+{
+    enum class Mode
+    {
+        Off,
+        Host,
+        Join,
+        Mirror,
+    };
+
+    /**
+     * The mod's config: data/config/FO4VRMP.toml, embedded as the default and reloaded live from the user's copy.
+     */
+    class Config : public ConfigBase
+    {
+    public:
+        Config() :
+            ConfigBase(Version::PROJECT, IDR_CONFIG)
+        {}
+
+        // the values, read in loadConfigInternal with the same defaults
+        Mode mode = Mode::Off;
+        std::string address = "127.0.0.1";
+        std::uint16_t port = 27960;
+        std::string playerName = "Player";
+        int sendRateHz = 30;
+        int smoothingDelayMs = 100;
+        bool driveBones = true;
+        std::string avatarPlugin = "Fallout4.esm";
+        std::uint32_t avatarFormId = 0x7;
+        float mirrorDistance = 140.0f;
+
+    protected:
+        virtual void loadConfigInternal(const toml::table& config) override;
+    };
+
+    inline Config g_config;
+}

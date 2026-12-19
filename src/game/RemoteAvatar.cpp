@@ -1,0 +1,167 @@
+#include "RemoteAvatar.h"
+
+#include "core/game/PlayerNodes.h"
+#include "game/Convert.h"
+#include "net/ArmIK.h"
+
+namespace fo4vrmp
+{
+    namespace
+    {
+        // Turns `node` so its world rotation is `world`, by setting its local rotation under its parent, and updates
+        // the world transforms of it and its children
+        void setWorldRotation(RE::NiAVObject* node, const net::Quat& world)
+        {
+            const auto parent = node->parent;
+            const net::Quat parentWorld = parent ? convert::toNet(parent->world.rotate) : net::Quat{};
+            node->local.rotate = convert::toGame(net::conjugate(parentWorld) * world);
+            RE::NiNodeUtils::UpdateWorldDataDown(node);
+        }
+
+        // Turns `node` by `delta`, a rotation in world space
+        void rotateInWorld(RE::NiAVObject* node, const net::Quat& delta) { setWorldRotation(node, delta * convert::toNet(node->world.rotate)); }
+
+        net::Vec3 worldPos(const RE::NiAVObject* node) { return convert::toNet(node->world.translate); }
+    }
+
+    RE::Actor* RemoteAvatar::getActor() const
+    {
+        if (!_handle) {
+            return nullptr;
+        }
+        const auto ref = _handle.get();
+        return ref ? ref->As<RE::Actor>() : nullptr;
+    }
+
+    bool RemoteAvatar::isSpawned() const { return getActor() != nullptr; }
+
+    void RemoteAvatar::update(const std::optional<net::PoseFrame>& pose, const Settings& settings)
+    {
+        if (!pose) {
+            despawn();
+            return;
+        }
+
+        auto actor = getActor();
+        if (!actor) {
+            actor = spawn(*pose, settings);
+            if (!actor) {
+                return;
+            }
+        }
+
+        placeBody(actor, *pose);
+
+        if (settings.driveBones) {
+            if (const auto root = actor->Get3D()) {
+                RE::NiNodeUtils::UpdateWorldDataDown(root);
+                driveHead(root, *pose);
+                driveArm(root, *pose, true);
+                driveArm(root, *pose, false);
+            }
+        }
+    }
+
+    RE::Actor* RemoteAvatar::spawn(const net::PoseFrame& pose, const Settings& settings)
+    {
+        const auto failedKey = std::make_pair(settings.basePlugin, settings.baseFormId);
+        if (_failedBase == failedKey) {
+            return nullptr;
+        }
+
+        const auto player = game::getPlayer();
+        const auto dataHandler = RE::TESDataHandler::GetSingleton();
+        const auto base = dataHandler ? dataHandler->LookupForm<RE::TESNPC>(settings.baseFormId, settings.basePlugin) : nullptr;
+        if (!player || !base) {
+            logger::error("RemoteAvatar: no NPC {:X} in '{}': check sAvatarPlugin and iAvatarFormID", settings.baseFormId, settings.basePlugin);
+            _failedBase = failedKey;
+            return nullptr;
+        }
+
+        auto position = convert::toGame(pose.body.pos);
+        auto angle = RE::NiPoint3{ 0.0f, 0.0f, net::headingFromQuat(pose.body.rot) };
+        _handle = RE::ScriptUtil::PlaceAtMeFunctionBase(player, base, 1, position, angle, 1.0f, false, false);
+
+        const auto actor = getActor();
+        if (!actor) {
+            logger::error("RemoteAvatar: placing NPC {:X} of '{}' failed", settings.baseFormId, settings.basePlugin);
+            _handle.reset();
+            _failedBase = failedKey;
+            return nullptr;
+        }
+
+        // it is moved by the mod: its own AI would walk it away
+        actor->SetRestrained(true);
+        _failedBase.reset();
+        logger::info("RemoteAvatar: placed {:08X} at ({:.0f}, {:.0f}, {:.0f})", actor->GetFormID(), position.x, position.y, position.z);
+        return actor;
+    }
+
+    void RemoteAvatar::despawn()
+    {
+        if (const auto actor = getActor()) {
+            logger::info("RemoteAvatar: removing {:08X}", actor->GetFormID());
+            actor->Disable();
+            actor->MarkAsDeleted();
+        }
+        _handle.reset();
+    }
+
+    void RemoteAvatar::forget() { _handle.reset(); }
+
+    void RemoteAvatar::placeBody(RE::Actor* actor, const net::PoseFrame& pose)
+    {
+        // set field by field: OBJ_REFR's are the 16-byte NiPoint3A
+        actor->data.location.x = pose.body.pos.x;
+        actor->data.location.y = pose.body.pos.y;
+        actor->data.location.z = pose.body.pos.z;
+        actor->data.angle.x = 0.0f;
+        actor->data.angle.y = 0.0f;
+        actor->data.angle.z = net::headingFromQuat(pose.body.rot);
+        actor->Update3DPosition(true);
+    }
+
+    /**
+     * Turns the head bone by the headset's rotation away from the body's facing: when the other player looks straight
+     * ahead, the head keeps its animated pose.
+     */
+    void RemoteAvatar::driveHead(RE::NiAVObject* root, const net::PoseFrame& pose)
+    {
+        const auto head = RE::NiNodeUtils::FindNode(root, "Head");
+        if (!head) {
+            return;
+        }
+        rotateInWorld(head, pose.head.rot * net::conjugate(pose.body.rot));
+    }
+
+    /**
+     * Bends the arm so its hand reaches the controller: the upper arm turned so the elbow lands where two-bone IK puts
+     * it, then the forearm so the hand lands on the controller. Bone lengths come from the skeleton as it stands.
+     */
+    void RemoteAvatar::driveArm(RE::NiAVObject* root, const net::PoseFrame& pose, bool right)
+    {
+        const auto upper = RE::NiNodeUtils::FindNode(root, right ? "RArm_UpperArm" : "LArm_UpperArm");
+        const auto fore = RE::NiNodeUtils::FindNode(root, right ? "RArm_ForeArm1" : "LArm_ForeArm1");
+        const auto hand = RE::NiNodeUtils::FindNode(root, right ? "RArm_Hand" : "LArm_Hand");
+        if (!upper || !fore || !hand) {
+            return;
+        }
+
+        const net::Vec3 target = (right ? pose.rightHand : pose.leftHand).pos;
+        const net::Vec3 shoulder = worldPos(upper);
+        const float upperLength = net::length(worldPos(fore) - shoulder);
+        const float lowerLength = net::length(worldPos(hand) - worldPos(fore));
+        if (upperLength < 1.0f || lowerLength < 1.0f) {
+            return;
+        }
+
+        // elbows bend down, back and out
+        const float side = right ? 1.0f : -1.0f;
+        const net::Vec3 pole = shoulder + net::rotate(pose.body.rot, { side * 25.0f, -30.0f, -60.0f });
+        const net::Vec3 elbow = net::solveElbow(shoulder, upperLength, lowerLength, target, pole);
+
+        rotateInWorld(upper, net::rotationBetween(worldPos(fore) - shoulder, elbow - shoulder));
+        const net::Vec3 elbowNow = worldPos(fore);
+        rotateInWorld(fore, net::rotationBetween(worldPos(hand) - elbowNow, target - elbowNow));
+    }
+}
