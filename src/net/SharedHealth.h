@@ -44,6 +44,7 @@ namespace fo4vrmp::net
         using Report = std::variant<Damage, Killed>;
 
         SharedHealth() = default;
+
         explicit SharedHealth(const Settings& settings)
             : _settings(settings)
         {}
