@@ -21,8 +21,13 @@ namespace fo4vrmp
             bool driveBones = true;
         };
 
-        // Show the other player at `pose`, placing the NPC first if needed; with nothing, remove the NPC
+        // Show the other player at `pose`, placing the NPC first if needed; with nothing, remove the NPC. The bones
+        // are bent toward the pose by applyBones.
         void update(const std::optional<net::PoseFrame>& pose, const Settings& settings);
+
+        // Bend the head and arms toward the last pose given to update, and refresh the skeleton's bone array, which is
+        // what the skin is drawn from. Call it after the game's animation update in the frame, which would undo it.
+        void applyBones();
 
         // Remove the NPC from the world
         void despawn();
@@ -38,9 +43,14 @@ namespace fo4vrmp
         static void placeBody(RE::Actor* actor, const net::PoseFrame& pose);
         static void driveHead(RE::NiAVObject* root, const net::PoseFrame& pose);
         static void driveArm(RE::NiAVObject* root, const net::PoseFrame& pose, bool right);
+        bool refreshBoneTree(RE::NiAVObject* root, const RE::NiAVObject* someBone);
 
         RE::ObjectRefHandle _handle;
         // the base form the last failed placement used, so its error is logged once
         std::optional<std::pair<std::string, std::uint32_t>> _failedBase;
+        // the pose applyBones bends the bones toward; none when bones aren't driven
+        std::optional<net::PoseFrame> _bonePose;
+        // whether the NPC's bone tree was found, logged once a placement
+        std::optional<bool> _boneTreeFound;
     };
 }

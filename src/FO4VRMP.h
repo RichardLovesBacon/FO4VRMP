@@ -15,6 +15,9 @@ namespace fo4vrmp
             : ModBase(Version::PROJECT, Version::NAME, &g_config, { .trampolineAllocationSize = 64, .setupMainGameLoop = true })
         {}
 
+        // Called by the bone tree hook, after the game's animation update of the frame
+        void onAfterBoneTreeUpdate();
+
     protected:
         virtual void onModLoaded(const F4SE::LoadInterface* f4SE) override;
         virtual void onGameLoaded() override;
@@ -35,6 +38,7 @@ namespace fo4vrmp
             bool operator==(const LinkSettings&) const = default;
         };
 
+        void installLateHook();
         void applyConfig();
         void handleNetworkEvents(std::uint64_t nowMs);
         void sendLocalPose(const std::optional<net::PoseFrame>& local, std::uint64_t nowMs);
@@ -48,6 +52,7 @@ namespace fo4vrmp
         std::uint32_t _sendSeq = 0;
         std::uint64_t _nextSendMs = 0;
         std::uint64_t _lastSpaceWarningMs = 0;
+        bool _lateHookInstalled = false;
     };
 
     // The mod's one instance: constructing it makes it ModBase::get(), which the F4SE exports call

@@ -60,15 +60,65 @@ namespace fo4vrmp
         }
 
         placeBody(actor, *pose);
+        _bonePose = settings.driveBones ? pose : std::nullopt;
+    }
 
-        if (settings.driveBones) {
-            if (const auto root = actor->Get3D()) {
-                RE::NiNodeUtils::UpdateWorldDataDown(root);
-                driveHead(root, *pose);
-                driveArm(root, *pose, true);
-                driveArm(root, *pose, false);
+    void RemoteAvatar::applyBones()
+    {
+        const auto actor = getActor();
+        const auto root = actor ? actor->Get3D() : nullptr;
+        if (!_bonePose || !root) {
+            return;
+        }
+
+        RE::NiNodeUtils::UpdateWorldDataDown(root);
+        driveHead(root, *_bonePose);
+        driveArm(root, *_bonePose, true);
+        driveArm(root, *_bonePose, false);
+
+        const bool found = refreshBoneTree(root, RE::NiNodeUtils::FindNode(root, "RArm_Hand"));
+        if (_boneTreeFound != found) {
+            _boneTreeFound = found;
+            if (found) {
+                logger::info("RemoteAvatar: driving the bones through the skeleton's bone tree");
+            } else {
+                logger::warn("RemoteAvatar: the NPC's skeleton has no bone tree the mod recognizes, so its skin may not follow the bones");
             }
         }
+    }
+
+    /**
+     * The skin is drawn from the bone tree's own array of transforms, not from the bones' nodes, so bending a node
+     * shows once UpdateBoneArray copies the nodes into it. The tree is the first child of the 3D root, as the player's
+     * is (PlayerCharacter::GetBoneTree); it is taken as one only when its array holds `someBone`'s node.
+     */
+    bool RemoteAvatar::refreshBoneTree(RE::NiAVObject* root, const RE::NiAVObject* someBone)
+    {
+        const auto rootNode = root->IsNode();
+        if (!rootNode || !someBone) {
+            return false;
+        }
+        const auto& children = rootNode->GetRuntimeData().children;
+        const auto first = !children.empty() && children[0] ? children[0]->IsNode() : nullptr;
+        if (!first) {
+            return false;
+        }
+
+        const auto tree = static_cast<RE::BSFlattenedBoneTree*>(first);
+        const auto& data = tree->GetBoneTreeRuntimeData();
+        if (!data.transforms || data.numTransforms <= 0 || data.numTransforms > 2000) {
+            return false;
+        }
+        bool holdsBone = false;
+        for (std::int32_t i = 0; i < data.numTransforms && !holdsBone; ++i) {
+            holdsBone = data.transforms[i].refNode == someBone;
+        }
+        if (!holdsBone) {
+            return false;
+        }
+
+        tree->UpdateBoneArray();
+        return true;
     }
 
     RE::Actor* RemoteAvatar::spawn(const net::PoseFrame& pose, const Settings& settings)
@@ -102,6 +152,7 @@ namespace fo4vrmp
         // it is moved by the mod: its own AI would walk it away
         actor->SetRestrained(true);
         _failedBase.reset();
+        _boneTreeFound.reset();
         logger::info("RemoteAvatar: placed {:08X} at ({:.0f}, {:.0f}, {:.0f})", actor->GetFormID(), position.x, position.y, position.z);
         return actor;
     }
@@ -114,11 +165,13 @@ namespace fo4vrmp
             actor->MarkAsDeleted();
         }
         _handle.reset();
+        _bonePose.reset();
     }
 
     void RemoteAvatar::forget()
     {
         _handle.reset();
+        _bonePose.reset();
     }
 
     void RemoteAvatar::placeBody(RE::Actor* actor, const net::PoseFrame& pose)

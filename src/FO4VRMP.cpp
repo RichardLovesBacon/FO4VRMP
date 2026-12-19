@@ -3,6 +3,7 @@
 #include <chrono>
 #include <format>
 
+#include "core/common/CallSiteHook.h"
 #include "core/devbench/DevBench.h"
 #include "core/game/GameUtils.h"
 #include "core/game/PlayerNodes.h"
@@ -32,6 +33,18 @@ namespace
         default:
             return "off";
         }
+    }
+
+    // The game's bone tree update, late in the main loop's frame after the actors' animation. Its arguments are not
+    // known, so the hook takes the four argument registers and hands them on untouched, as it does the result.
+    using BoneTreeUpdateFunc = std::uint64_t (*)(std::uint64_t, std::uint64_t, std::uint64_t, std::uint64_t);
+    BoneTreeUpdateFunc g_boneTreeUpdateOriginal = nullptr;
+
+    std::uint64_t onBoneTreeUpdate(const std::uint64_t rcx, const std::uint64_t rdx, const std::uint64_t r8, const std::uint64_t r9)
+    {
+        const auto result = g_boneTreeUpdateOriginal(rcx, rdx, r8, r9);
+        fo4vrmp::g_fo4vrmp.onAfterBoneTreeUpdate();
+        return result;
     }
 
     /**
@@ -67,7 +80,32 @@ namespace fo4vrmp
                     { "avatar", { { "shown", state.avatarShown }, { "bufferedPoses", state.bufferedPoses } } } };
             });
 
+        installLateHook();
         logger::info("FO4VRMP loaded");
+    }
+
+    /**
+     * Hooks the game's bone tree update, so the other player's bones are bent after the animation has posed them:
+     * bent at the frame update, the animation undoes it before the frame is drawn. Without the hook, they are bent
+     * at the frame update anyway.
+     */
+    void FO4VRMP::installLateHook()
+    {
+        const auto& site = RE::VRHookSites::MainUpdateBoneTreeUpdate;
+        const auto original = common::writeCallHook(site.address(), site.callee(), reinterpret_cast<std::uintptr_t>(&onBoneTreeUpdate), "Bone tree update");
+        if (!original) {
+            logger::warn("Bone tree hook not installed: the other player's arms are bent at the frame update, which the animation may undo");
+            return;
+        }
+        g_boneTreeUpdateOriginal = reinterpret_cast<BoneTreeUpdateFunc>(original); // NOLINT(performance-no-int-to-ptr)
+        _lateHookInstalled = true;
+    }
+
+    void FO4VRMP::onAfterBoneTreeUpdate()
+    {
+        if (game::isPlayerLoaded()) {
+            _avatar.applyBones();
+        }
     }
 
     void FO4VRMP::onGameLoaded()
@@ -120,6 +158,9 @@ namespace fo4vrmp
         }
 
         _avatar.update(local ? remote : std::nullopt, { .basePlugin = g_config.avatarPlugin, .baseFormId = g_config.avatarFormId, .driveBones = g_config.driveBones });
+        if (!_lateHookInstalled) {
+            _avatar.applyBones();
+        }
     }
 
     /**
