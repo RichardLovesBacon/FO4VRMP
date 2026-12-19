@@ -168,7 +168,7 @@ namespace fo4vrmp::net
             w.u8(static_cast<std::uint8_t>(type));
         }
 
-        void writeActorRef(Writer& w, const ActorRef& ref)
+        void writeFormRef(Writer& w, const FormRef& ref)
         {
             const std::size_t size = std::min(ref.plugin.size(), MAX_PLUGIN_LENGTH);
             w.u8(static_cast<std::uint8_t>(size));
@@ -177,7 +177,7 @@ namespace fo4vrmp::net
         }
 
         // False for a ref with no plugin name or cut short
-        bool readActorRef(Reader& r, ActorRef& ref)
+        bool readFormRef(Reader& r, FormRef& ref)
         {
             const std::size_t size = r.u8();
             if (size == 0) {
@@ -186,6 +186,17 @@ namespace fo4vrmp::net
             ref.plugin = r.string(size);
             ref.localId = r.u32();
             return r.ok();
+        }
+
+        // A packet that is a FormRef named `ref` and nothing else
+        template <typename T>
+        std::optional<Packet> decodeRefOnly(Reader& r)
+        {
+            T x;
+            if (!readFormRef(r, x.ref) || r.remaining() != 0) {
+                return std::nullopt;
+            }
+            return x;
         }
 
         bool isFinite(const Transform& t)
@@ -220,11 +231,25 @@ namespace fo4vrmp::net
                     w.transform(p.rightHand);
                 } else if constexpr (std::is_same_v<T, ActorDamage>) {
                     writeHeader(w, PacketType::ActorDamage);
-                    writeActorRef(w, p.actor);
+                    writeFormRef(w, p.actor);
                     w.f32(p.amount);
                 } else if constexpr (std::is_same_v<T, ActorKilled>) {
                     writeHeader(w, PacketType::ActorKilled);
-                    writeActorRef(w, p.actor);
+                    writeFormRef(w, p.actor);
+                } else if constexpr (std::is_same_v<T, RefPickedUp>) {
+                    writeHeader(w, PacketType::RefPickedUp);
+                    writeFormRef(w, p.ref);
+                } else if constexpr (std::is_same_v<T, ContainerItems>) {
+                    writeHeader(w, PacketType::ContainerItems);
+                    writeFormRef(w, p.container);
+                    writeFormRef(w, p.item);
+                    w.u32(static_cast<std::uint32_t>(p.count));
+                } else if constexpr (std::is_same_v<T, RefActivated>) {
+                    writeHeader(w, PacketType::RefActivated);
+                    writeFormRef(w, p.ref);
+                } else if constexpr (std::is_same_v<T, RefUnlocked>) {
+                    writeHeader(w, PacketType::RefUnlocked);
+                    writeFormRef(w, p.ref);
                 } else {
                     static_assert(std::is_same_v<T, Bye>);
                     writeHeader(w, PacketType::Bye);
@@ -283,7 +308,7 @@ namespace fo4vrmp::net
         }
         case PacketType::ActorDamage: {
             ActorDamage d;
-            if (!readActorRef(r, d.actor)) {
+            if (!readFormRef(r, d.actor)) {
                 return std::nullopt;
             }
             d.amount = r.f32();
@@ -294,11 +319,28 @@ namespace fo4vrmp::net
         }
         case PacketType::ActorKilled: {
             ActorKilled k;
-            if (!readActorRef(r, k.actor) || r.remaining() != 0) {
+            if (!readFormRef(r, k.actor) || r.remaining() != 0) {
                 return std::nullopt;
             }
             return k;
         }
+        case PacketType::RefPickedUp:
+            return decodeRefOnly<RefPickedUp>(r);
+        case PacketType::ContainerItems: {
+            ContainerItems x;
+            if (!readFormRef(r, x.container) || !readFormRef(r, x.item)) {
+                return std::nullopt;
+            }
+            x.count = static_cast<std::int32_t>(r.u32());
+            if (!r.ok() || r.remaining() != 0 || x.count == 0) {
+                return std::nullopt;
+            }
+            return x;
+        }
+        case PacketType::RefActivated:
+            return decodeRefOnly<RefActivated>(r);
+        case PacketType::RefUnlocked:
+            return decodeRefOnly<RefUnlocked>(r);
         case PacketType::Bye:
             if (r.remaining() != 0) {
                 return std::nullopt;

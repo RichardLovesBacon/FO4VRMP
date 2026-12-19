@@ -36,6 +36,7 @@ namespace fo4vrmp
         std::uint32_t avatarFormId = 0x7;
         float mirrorDistance = 140.0f;
         bool shareEnemies = true;
+        bool shareWorld = true;
 
     protected:
         virtual void loadConfigInternal(const toml::table& config) override;

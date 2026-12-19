@@ -53,6 +53,11 @@ fMirrorDistance = 140.0
 # Both players need the same plugins for the same characters to match.
 bShareEnemies = true
 
+# Share what you do to the world: an item you pick up off the ground is gone from the other player's
+# world too, items you take from or put in a container (a body's too) are taken or put in theirs, a door
+# you open or close opens or closes for them, and a lock you pick is unlocked for them.
+bShareWorld = true
+
 
 [Debug]
 

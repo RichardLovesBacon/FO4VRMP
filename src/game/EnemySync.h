@@ -28,8 +28,8 @@ namespace fo4vrmp
         void clear();
 
     private:
-        static std::optional<net::ActorRef> refOf(const RE::Actor* actor);
-        static RE::Actor* findLoaded(const net::ActorRef& ref);
+        static std::optional<net::FormRef> refOf(const RE::Actor* actor);
+        static RE::Actor* findLoaded(const net::FormRef& ref);
 
         net::SharedHealth _health;
         std::uint64_t _nextPruneMs = 0;

@@ -79,6 +79,22 @@ TEST_CASE("Session: host and join link up, trade names and poses, and see the ot
     REQUIRE(*find<ActorDamage>(joinEvents) == damage);
     REQUIRE(*find<ActorKilled>(joinEvents) == killed);
 
+    const RefPickedUp picked{ { "Fallout4.esm", 0x22 } };
+    const ContainerItems items{ { "Fallout4.esm", 0x33 }, { "Fallout4.esm", 0x0F }, -10 };
+    const RefActivated door{ { "Fallout4.esm", 0x44 } };
+    const RefUnlocked unlocked{ { "Fallout4.esm", 0x55 } };
+    join.sendWorld(picked);
+    join.sendWorld(items);
+    join.sendWorld(door);
+    join.sendWorld(unlocked);
+    REQUIRE(pumpUntil(host, join, hostEvents, joinEvents, [&] {
+        return find<RefUnlocked>(hostEvents) != nullptr;
+    }));
+    REQUIRE(*find<RefPickedUp>(hostEvents) == picked);
+    REQUIRE(*find<ContainerItems>(hostEvents) == items);
+    REQUIRE(*find<RefActivated>(hostEvents) == door);
+    REQUIRE(*find<RefUnlocked>(hostEvents) == unlocked);
+
     join.stop();
     REQUIRE_FALSE(join.isRunning());
     REQUIRE(pumpUntil(host, join, hostEvents, joinEvents, [&] {

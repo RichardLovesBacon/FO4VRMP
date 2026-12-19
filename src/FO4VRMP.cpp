@@ -111,6 +111,7 @@ namespace fo4vrmp
     void FO4VRMP::onGameLoaded()
     {
         game::showNotification(std::format("FO4VR Multiplayer {} loaded", Version::NAME));
+        _world.registerSinks();
     }
 
     void FO4VRMP::onGameSessionLoaded()
@@ -119,6 +120,7 @@ namespace fo4vrmp
         _avatar.forget();
         _remotePoses.clear();
         _enemies.clear();
+        _world.clear();
     }
 
     void FO4VRMP::onGameSessionUnloading()
@@ -143,6 +145,12 @@ namespace fo4vrmp
         sendLocalPose(local, now);
         if (g_config.shareEnemies && _session.isConnected()) {
             _enemies.update(_session, now);
+        }
+        if (g_config.shareWorld && _session.isConnected()) {
+            _world.update(_session, now);
+        } else {
+            // what the player did while unlinked isn't sent later
+            _world.clear();
         }
 
         if (_link.mode == Mode::Mirror && local) {
@@ -216,6 +224,7 @@ namespace fo4vrmp
                 _peerName = connected->name;
                 _remotePoses.clear();
                 _enemies.clear();
+                _world.clear();
                 logger::info("Link: '{}' linked", _peerName);
                 game::showNotification(std::format("FO4VR Multiplayer: {} linked", _peerName));
             } else if (const auto* disconnected = std::get_if<net::Session::Disconnected>(&event)) {
@@ -236,7 +245,22 @@ namespace fo4vrmp
                 if (g_config.shareEnemies && game::isPlayerLoaded()) {
                     _enemies.applyRemote(*killed);
                 }
+            } else if (g_config.shareWorld && game::isPlayerLoaded()) {
+                applyWorldEvent(event, now);
             }
+        }
+    }
+
+    void FO4VRMP::applyWorldEvent(const net::Session::Event& event, const std::uint64_t now)
+    {
+        if (const auto* picked = std::get_if<net::RefPickedUp>(&event)) {
+            _world.applyRemote(*picked);
+        } else if (const auto* items = std::get_if<net::ContainerItems>(&event)) {
+            _world.applyRemote(*items);
+        } else if (const auto* activated = std::get_if<net::RefActivated>(&event)) {
+            _world.applyRemote(*activated, now);
+        } else if (const auto* unlocked = std::get_if<net::RefUnlocked>(&event)) {
+            _world.applyRemote(*unlocked);
         }
     }
 

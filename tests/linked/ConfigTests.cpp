@@ -23,4 +23,5 @@ TEST_CASE("Config: the shipped config loads with its values")
     CHECK(config.avatarFormId == 0x7);
     CHECK(f4cf::common::fEqual(config.mirrorDistance, 140.0f));
     CHECK(config.shareEnemies);
+    CHECK(config.shareWorld);
 }

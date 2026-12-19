@@ -92,17 +92,18 @@ namespace fo4vrmp::net
                 if (helloReceived) {
                     events.push_back(PoseReceived{ *pose });
                 }
-            } else if (const auto* damage = std::get_if<ActorDamage>(&*decoded)) {
-                if (helloReceived) {
-                    events.push_back(*damage);
-                }
-            } else if (const auto* killed = std::get_if<ActorKilled>(&*decoded)) {
-                if (helloReceived) {
-                    events.push_back(*killed);
-                }
             } else if (std::holds_alternative<Bye>(*decoded)) {
                 enet_peer_disconnect(from, 0);
                 dropPeer(events, "the other player left");
+            } else if (helloReceived) {
+                // the actor and world packets: handed on as they are
+                std::visit(
+                    [&events]<typename T>(const T& p) {
+                        if constexpr (std::is_constructible_v<Event, T> && !std::is_same_v<T, Hello> && !std::is_same_v<T, PoseFrame>) {
+                            events.push_back(p);
+                        }
+                    },
+                    *decoded);
             }
         }
     };
@@ -213,18 +214,41 @@ namespace fo4vrmp::net
         }
     }
 
-    void Session::sendActorDamage(const ActorDamage& damage)
+    void Session::sendReliable(const Packet& packet)
     {
         if (isConnected()) {
-            send(_impl->peer, RELIABLE_CHANNEL, damage, ENET_PACKET_FLAG_RELIABLE);
+            send(_impl->peer, RELIABLE_CHANNEL, packet, ENET_PACKET_FLAG_RELIABLE);
         }
+    }
+
+    void Session::sendActorDamage(const ActorDamage& damage)
+    {
+        sendReliable(damage);
     }
 
     void Session::sendActorKilled(const ActorKilled& killed)
     {
-        if (isConnected()) {
-            send(_impl->peer, RELIABLE_CHANNEL, killed, ENET_PACKET_FLAG_RELIABLE);
-        }
+        sendReliable(killed);
+    }
+
+    void Session::sendWorld(const RefPickedUp& picked)
+    {
+        sendReliable(picked);
+    }
+
+    void Session::sendWorld(const ContainerItems& items)
+    {
+        sendReliable(items);
+    }
+
+    void Session::sendWorld(const RefActivated& activated)
+    {
+        sendReliable(activated);
+    }
+
+    void Session::sendWorld(const RefUnlocked& unlocked)
+    {
+        sendReliable(unlocked);
     }
 
     bool Session::isRunning() const

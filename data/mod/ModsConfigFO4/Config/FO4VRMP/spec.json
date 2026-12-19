@@ -210,6 +210,16 @@
         {
           "type": "switcher",
           "valueType": "bool",
+          "text": "Share the world",
+          "help": "Items picked up, containers looted, doors opened and locks picked happen in both players' games.",
+          "default": true,
+          "storage": {
+            "path": ["FO4VRMP", "bShareWorld"]
+          }
+        },
+        {
+          "type": "switcher",
+          "valueType": "bool",
           "text": "Head and arms follow",
           "help": "Move the other player's head and arms with their headset and controllers.",
           "default": true,

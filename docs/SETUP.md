@@ -128,10 +128,26 @@ were sent and applied. Send both logs.
 To check the sending side alone: host, run `build\Release\fakepeer.exe --join 127.0.0.1`, and shoot an enemy:
 fakepeer prints "the game says Fallout4.esm:xxxxxx lost NN health".
 
+### Step 6: shared world
+
+With the same save loaded and standing together:
+
+- One of you picks up an item lying around (a weapon, ammo, junk): it should vanish for the other.
+- One takes something from a container or a body, or puts something in: the other opens the same container and sees
+  the change.
+- One opens or closes a normal door (not one that loads another area): it opens or closes for the other.
+- One picks a lock and opens the door or container: it is unlocked for the other.
+
+The log shows `WorldSync:` lines for each, on both sides ("picked up", "took", "used door", "unlocked", and "by the
+other player" on the receiving side). With fakepeer, the host sees fakepeer print each one.
+
 ## Known limits
 
 - Quests, loot and the rest of the world stay each player's own. Enemies are shared only as damage and deaths: each game moves its own, and characters the game spawns as it goes
   (wandering encounters, form IDs starting FF) aren't shared at all. Both players need the same plugins.
+- The world is shared only through what the player does: picking up, containers, doors, locks. Items dropped on the
+  ground aren't shared (the drop makes a new object the other game doesn't have), nor are workbenches' build mode,
+  terminals, or anything a quest changes. Items moved in a workbench's inventory are, as it is a container.
 - The other player looks like your own character (the NPC is a copy of the player's base form). `sAvatarPlugin` and
   `iAvatarFormID` can point at any other NPC.
 - Their character is placed in your world, so a save made while they're linked may keep a copy of it. Unlink

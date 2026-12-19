@@ -16,7 +16,7 @@
 namespace fo4vrmp::net
 {
     inline constexpr std::uint32_t PROTOCOL_MAGIC = 0x504D5646; // "FVMP" read as little-endian
-    inline constexpr std::uint8_t PROTOCOL_VERSION = 2;
+    inline constexpr std::uint8_t PROTOCOL_VERSION = 3;
     inline constexpr std::size_t MAX_NAME_LENGTH = 32;
     inline constexpr std::size_t MAX_PLUGIN_LENGTH = 255;
 
@@ -27,6 +27,10 @@ namespace fo4vrmp::net
         Bye = 3, // sent on a clean disconnect
         ActorDamage = 4, // reliable: the local player hurt an actor
         ActorKilled = 5, // reliable: an actor died in the sender's game
+        RefPickedUp = 6, // reliable: the sender's player picked an item up off the ground
+        ContainerItems = 7, // reliable: the sender's player took items from a container or put them in
+        RefActivated = 8, // reliable: the sender's player opened or closed a door
+        RefUnlocked = 9, // reliable: the sender's player unlocked a door or container
     };
 
     struct Hello
@@ -60,20 +64,20 @@ namespace fo4vrmp::net
         friend bool operator==(const Bye&, const Bye&) = default;
     };
 
-    // An actor both games have: a placed reference, named by its plugin's file name and its form ID within that
-    // plugin, so the two games can have different load orders
-    struct ActorRef
+    // A form both games have, such as a placed reference or an item: named by its plugin's file name and its form ID
+    // within that plugin, so the two games can have different load orders
+    struct FormRef
     {
         std::string plugin; // e.g. "Fallout4.esm", cut to MAX_PLUGIN_LENGTH bytes
         std::uint32_t localId = 0; // the form ID without the load-order index
 
-        friend bool operator==(const ActorRef&, const ActorRef&) = default;
+        friend bool operator==(const FormRef&, const FormRef&) = default;
     };
 
     // The sender's player hurt `actor` by `amount` health
     struct ActorDamage
     {
-        ActorRef actor;
+        FormRef actor;
         float amount = 0.0f;
 
         friend bool operator==(const ActorDamage&, const ActorDamage&) = default;
@@ -82,12 +86,46 @@ namespace fo4vrmp::net
     // `actor` died in the sender's game
     struct ActorKilled
     {
-        ActorRef actor;
+        FormRef actor;
 
         friend bool operator==(const ActorKilled&, const ActorKilled&) = default;
     };
 
-    using Packet = std::variant<Hello, PoseFrame, Bye, ActorDamage, ActorKilled>;
+    // The sender's player picked `ref`, an item lying in the world, up: it is gone from the world
+    struct RefPickedUp
+    {
+        FormRef ref;
+
+        friend bool operator==(const RefPickedUp&, const RefPickedUp&) = default;
+    };
+
+    // The sender's player moved `count` of `item` into `container` (count > 0) or out of it (count < 0)
+    struct ContainerItems
+    {
+        FormRef container;
+        FormRef item;
+        std::int32_t count = 0;
+
+        friend bool operator==(const ContainerItems&, const ContainerItems&) = default;
+    };
+
+    // The sender's player activated `ref`, a door: it opened or closed
+    struct RefActivated
+    {
+        FormRef ref;
+
+        friend bool operator==(const RefActivated&, const RefActivated&) = default;
+    };
+
+    // The sender's player unlocked `ref`
+    struct RefUnlocked
+    {
+        FormRef ref;
+
+        friend bool operator==(const RefUnlocked&, const RefUnlocked&) = default;
+    };
+
+    using Packet = std::variant<Hello, PoseFrame, Bye, ActorDamage, ActorKilled, RefPickedUp, ContainerItems, RefActivated, RefUnlocked>;
 
     std::vector<std::uint8_t> encode(const Packet& packet);
 

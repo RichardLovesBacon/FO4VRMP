@@ -97,6 +97,15 @@ int main(int argc, char** argv)
                 std::printf("fakepeer: the game says %s:%06X lost %.1f health\n", damage->actor.plugin.c_str(), damage->actor.localId, damage->amount);
             } else if (const auto* killed = std::get_if<ActorKilled>(&event)) {
                 std::printf("fakepeer: the game says %s:%06X died\n", killed->actor.plugin.c_str(), killed->actor.localId);
+            } else if (const auto* picked = std::get_if<RefPickedUp>(&event)) {
+                std::printf("fakepeer: the game says the player picked up %s:%06X\n", picked->ref.plugin.c_str(), picked->ref.localId);
+            } else if (const auto* items = std::get_if<ContainerItems>(&event)) {
+                std::printf("fakepeer: the game says the player %s %d of %s:%06X %s %s:%06X\n", items->count < 0 ? "took" : "put", std::abs(items->count),
+                    items->item.plugin.c_str(), items->item.localId, items->count < 0 ? "from" : "in", items->container.plugin.c_str(), items->container.localId);
+            } else if (const auto* door = std::get_if<RefActivated>(&event)) {
+                std::printf("fakepeer: the game says the player used door %s:%06X\n", door->ref.plugin.c_str(), door->ref.localId);
+            } else if (const auto* unlocked = std::get_if<RefUnlocked>(&event)) {
+                std::printf("fakepeer: the game says the player unlocked %s:%06X\n", unlocked->ref.plugin.c_str(), unlocked->ref.localId);
             }
         }
 

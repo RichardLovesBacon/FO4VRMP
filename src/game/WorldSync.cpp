@@ -1,0 +1,211 @@
+#include "WorldSync.h"
+
+#include <format>
+
+#include "core/game/Console.h"
+#include "core/game/PlayerNodes.h"
+#include "game/FormRefs.h"
+
+namespace fo4vrmp
+{
+    namespace
+    {
+        constexpr RE::TESFormID PLAYER_REF_ID = 0x14;
+        // a REFR_LOCK flag
+        constexpr std::uint8_t LOCK_FLAG_LOCKED = 1;
+
+        using forms::describe;
+
+        void run(const std::string& command)
+        {
+            logger::debug("WorldSync: running '{}'", command);
+            game::console::executeCommand(command);
+        }
+    }
+
+    void WorldSync::registerSinks()
+    {
+        if (_sinksRegistered) {
+            return;
+        }
+        const auto containers = RE::TESContainerChangedEvent::GetEventSource();
+        const auto activations = RE::TESActivateEvent::GetEventSource();
+        if (!containers || !activations) {
+            logger::error("WorldSync: the game's container or activate events aren't there, so the world isn't shared");
+            return;
+        }
+        containers->RegisterSink(this);
+        activations->RegisterSink(this);
+        _sinksRegistered = true;
+        logger::info("WorldSync: listening to the game's container and activate events");
+    }
+
+    RE::BSEventNotifyControl WorldSync::ProcessEvent(const RE::TESContainerChangedEvent& event, RE::BSTEventSource<RE::TESContainerChangedEvent>*)
+    {
+        // only what the player moves: into their inventory or out of it
+        if (event.oldContainerFormID == PLAYER_REF_ID || event.newContainerFormID == PLAYER_REF_ID) {
+            std::scoped_lock lock(_queueLock);
+            _containerChanges.push_back({ event.oldContainerFormID, event.newContainerFormID, event.baseObjectFormID, event.itemCount, event.referenceFormID });
+        }
+        return RE::BSEventNotifyControl::kContinue;
+    }
+
+    RE::BSEventNotifyControl WorldSync::ProcessEvent(const RE::TESActivateEvent& event, RE::BSTEventSource<RE::TESActivateEvent>*)
+    {
+        const auto player = game::getPlayer();
+        if (event.objectActivated && event.actionRef && event.actionRef.get() == player) {
+            std::scoped_lock lock(_queueLock);
+            _activated.push_back(event.objectActivated->GetFormID());
+        }
+        return RE::BSEventNotifyControl::kContinue;
+    }
+
+    void WorldSync::update(net::Session& session, const std::uint64_t nowMs)
+    {
+        std::vector<ContainerChange> changes;
+        std::vector<RE::TESFormID> activated;
+        {
+            std::scoped_lock lock(_queueLock);
+            changes.swap(_containerChanges);
+            activated.swap(_activated);
+        }
+        // activations first: a door unlocked and opened is unlocked before it is opened in the other game
+        for (const auto formId : activated) {
+            handleActivated(session, formId, nowMs);
+        }
+        for (const auto& change : changes) {
+            handle(session, change);
+        }
+    }
+
+    /**
+     * An item into the player's inventory from the ground (no old container, the item's own reference) or from a
+     * container, or out of it into a container. Dropping an item on the ground makes a new reference the other game
+     * doesn't have, so it isn't shared.
+     */
+    void WorldSync::handle(net::Session& session, const ContainerChange& change)
+    {
+        if (change.count == 0) {
+            return;
+        }
+        if (change.newContainer == PLAYER_REF_ID && change.oldContainer == 0) {
+            if (const auto ref = forms::refOf(change.reference)) {
+                logger::info("WorldSync: picked up {}", describe(*ref));
+                session.sendWorld(net::RefPickedUp{ *ref });
+            }
+            return;
+        }
+
+        const bool taken = change.newContainer == PLAYER_REF_ID;
+        const auto container = forms::refOf(taken ? change.oldContainer : change.newContainer);
+        const auto item = forms::refOf(change.item);
+        if (!container || !item) {
+            return;
+        }
+        const std::int32_t count = taken ? -change.count : change.count;
+        logger::info("WorldSync: {} {} of {} {} {}", taken ? "took" : "put", change.count, describe(*item), taken ? "from" : "in", describe(*container));
+        session.sendWorld(net::ContainerItems{ *container, *item, count });
+    }
+
+    /**
+     * The player used something. A lock that was locked when they last used it and isn't now was picked (or opened
+     * with a key): unlocked in the other game too. A door, not a load door, opens or closes: activated in the other
+     * game too, unless this was that game's activation coming back.
+     */
+    void WorldSync::handleActivated(net::Session& session, const RE::TESFormID formId, const std::uint64_t nowMs)
+    {
+        const auto form = RE::TESForm::GetFormByID(formId);
+        const auto object = form ? form->As<RE::TESObjectREFR>() : nullptr;
+        const auto ref = forms::refOf(formId);
+        if (!object || !ref) {
+            return;
+        }
+
+        const bool locked = isLocked(object);
+        const auto known = _knownLocked.find(formId);
+        if (known != _knownLocked.end() && known->second && !locked) {
+            logger::info("WorldSync: unlocked {}", describe(*ref));
+            session.sendWorld(net::RefUnlocked{ *ref });
+        }
+        _knownLocked[formId] = locked;
+
+        const auto base = object->GetObjectReference();
+        if (!base || base->GetFormType() != RE::ENUM_FORM_ID::kDOOR || locked) {
+            return;
+        }
+        if (object->extraList && object->extraList->HasType(RE::EXTRA_DATA_TYPE::kTeleport)) {
+            return;
+        }
+        if (_activateEchoes.isEcho(formId, nowMs)) {
+            return;
+        }
+        logger::info("WorldSync: used door {}", describe(*ref));
+        session.sendWorld(net::RefActivated{ *ref });
+    }
+
+    void WorldSync::applyRemote(const net::RefPickedUp& picked)
+    {
+        const auto object = forms::lookupLoadedRef(picked.ref);
+        if (!object || object->IsDisabled()) {
+            return;
+        }
+        logger::info("WorldSync: {} picked up by the other player", describe(picked.ref));
+        run(std::format("{:08X}.Disable", object->GetFormID()));
+    }
+
+    void WorldSync::applyRemote(const net::ContainerItems& items)
+    {
+        const auto container = forms::lookupLoadedRef(items.container);
+        const auto item = forms::lookup(items.item);
+        if (!container || !item) {
+            return;
+        }
+        logger::info("WorldSync: the other player {} {} of {} {} {}", items.count < 0 ? "took" : "put", std::abs(items.count), describe(items.item),
+            items.count < 0 ? "from" : "in", describe(items.container));
+        if (items.count < 0) {
+            run(std::format("{:08X}.RemoveItem {:08X} {}", container->GetFormID(), item->GetFormID(), -items.count));
+        } else {
+            run(std::format("{:08X}.AddItem {:08X} {}", container->GetFormID(), item->GetFormID(), items.count));
+        }
+    }
+
+    void WorldSync::applyRemote(const net::RefActivated& activated, const std::uint64_t nowMs)
+    {
+        const auto object = forms::lookupLoadedRef(activated.ref);
+        if (!object) {
+            return;
+        }
+        logger::info("WorldSync: door {} used by the other player", describe(activated.ref));
+        // the console activates it as the player, which the activate event reports as the player's: not sent back
+        _activateEchoes.expect(object->GetFormID(), nowMs);
+        run(std::format("{:08X}.Activate player", object->GetFormID()));
+    }
+
+    void WorldSync::applyRemote(const net::RefUnlocked& unlocked)
+    {
+        const auto object = forms::lookupLoadedRef(unlocked.ref);
+        if (!object) {
+            return;
+        }
+        logger::info("WorldSync: {} unlocked by the other player", describe(unlocked.ref));
+        _knownLocked[object->GetFormID()] = false;
+        run(std::format("{:08X}.Unlock", object->GetFormID()));
+    }
+
+    void WorldSync::clear()
+    {
+        {
+            std::scoped_lock lock(_queueLock);
+            _containerChanges.clear();
+            _activated.clear();
+        }
+        _knownLocked.clear();
+        _activateEchoes.clear();
+    }
+
+    bool WorldSync::isLocked(RE::TESObjectREFR* ref)
+    {
+        const auto lock = ref->GetLock();
+        return lock && (lock->flags & LOCK_FLAG_LOCKED) != 0;
+    }
+}

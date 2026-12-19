@@ -27,3 +27,4 @@ __pycache__/
 
 # Local Linux tools (cmake, zig) for host-side tests
 .venv/
+build-host-check.log

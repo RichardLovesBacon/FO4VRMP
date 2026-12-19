@@ -4,9 +4,9 @@
 
 **Early and barely tested in game.** Two players link over the network. Each sees the other as a
 character that walks where they walk, with its head turning with their headset and its arms reaching
-for their controllers. Damage and kills on enemies are shared (phase 3, first step), but each game
-still moves its own enemies; quests, loot and the rest of the world stay each player's own. Use
-Discord or similar for voice.
+for their controllers. Damage and kills on enemies are shared, but each game still moves its own
+enemies. Items picked up, containers looted, doors opened and locks picked are shared too; quests
+and the rest of the world stay each player's own. Use Discord or similar for voice.
 
 Built on the [FO4 Common Framework](https://github.com/ArthurHub/FO4-CommonFramework).
 
@@ -17,6 +17,7 @@ Built on the [FO4 Common Framework](https://github.com/ArthurHub/FO4-CommonFrame
 - Movement smoothed over a short delay, so late or lost packets don't make them jitter
 - Their character shows only while you're in the same interior cell or the same worldspace
 - Shared enemy damage and deaths: an enemy you hurt or kill is hurt or killed in the other player's game too
+- Shared world changes: items picked up, items taken from or put in containers, doors and picked locks
 - A mirror test, and a `fakepeer` tool that plays a second player, for testing with one headset
 
 ## Requirements
@@ -57,6 +58,7 @@ page of its in-game menu.
 | `sAvatarPlugin`, `iAvatarFormID` | `"Fallout4.esm"`, `0x7` | The NPC that stands in for the other player |
 | `fMirrorDistance` | `140.0` | Mirror test: how far in front of you your copy stands |
 | `bShareEnemies` | `true` | Damage and kills on enemies happen in both games |
+| `bShareWorld` | `true` | Items picked up, containers, doors and picked locks change in both games |
 
 Logging and debug keys: [debug-config guide](https://github.com/ArthurHub/FO4-CommonFramework/blob/main/docs/debug-config.md).
 The log is `Documents\My Games\Fallout4VR\F4SE\FO4VRMP.log`.

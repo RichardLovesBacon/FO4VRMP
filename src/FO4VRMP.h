@@ -4,6 +4,7 @@
 #include "core/ModBase.h"
 #include "game/EnemySync.h"
 #include "game/RemoteAvatar.h"
+#include "game/WorldSync.h"
 #include "net/PoseBuffer.h"
 #include "net/Session.h"
 
@@ -42,12 +43,14 @@ namespace fo4vrmp
         void installLateHook();
         void applyConfig();
         void handleNetworkEvents(std::uint64_t nowMs);
+        void applyWorldEvent(const net::Session::Event& event, std::uint64_t nowMs);
         void sendLocalPose(const std::optional<net::PoseFrame>& local, std::uint64_t nowMs);
 
         net::Session _session;
         net::PoseBuffer _remotePoses;
         RemoteAvatar _avatar;
         EnemySync _enemies;
+        WorldSync _world;
 
         LinkSettings _link;
         std::string _peerName;

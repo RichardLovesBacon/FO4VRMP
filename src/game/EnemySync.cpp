@@ -4,6 +4,7 @@
 
 #include "core/game/Console.h"
 #include "core/game/PlayerNodes.h"
+#include "game/FormRefs.h"
 
 namespace fo4vrmp
 {
@@ -27,10 +28,7 @@ namespace fo4vrmp
             return health;
         }
 
-        std::string describe(const net::ActorRef& ref)
-        {
-            return std::format("{}:{:06X}", ref.plugin, ref.localId);
-        }
+        using forms::describe;
     }
 
     void EnemySync::update(net::Session& session, const std::uint64_t nowMs)
@@ -118,33 +116,14 @@ namespace fo4vrmp
         _health.clear();
     }
 
-    /**
-     * The actor's name both games share: the plugin that placed it (the top byte of its form ID is that plugin's
-     * load-order index; Fallout 4 VR has no light plugins) and the rest of its form ID. None for one the game spawned.
-     */
-    std::optional<net::ActorRef> EnemySync::refOf(const RE::Actor* actor)
+    std::optional<net::FormRef> EnemySync::refOf(const RE::Actor* actor)
     {
-        const RE::TESFormID formId = actor->GetFormID();
-        const auto index = static_cast<std::uint8_t>(formId >> 24);
-        if (index == 0xFF) {
-            return std::nullopt;
-        }
-        const auto dataHandler = RE::TESDataHandler::GetSingleton();
-        const auto file = dataHandler ? dataHandler->LookupLoadedModByIndex(index) : nullptr;
-        if (!file) {
-            return std::nullopt;
-        }
-        return net::ActorRef{ std::string(file->GetFilename()), formId & 0x00FFFFFF };
+        return forms::refOf(actor->GetFormID());
     }
 
-    /**
-     * The actor in this game, while it is loaded (has 3D): one far away is left alone, as it is in the other game
-     * when this player hurts it.
-     */
-    RE::Actor* EnemySync::findLoaded(const net::ActorRef& ref)
+    RE::Actor* EnemySync::findLoaded(const net::FormRef& ref)
     {
-        const auto dataHandler = RE::TESDataHandler::GetSingleton();
-        const auto actor = dataHandler ? dataHandler->LookupForm<RE::Actor>(ref.localId, ref.plugin) : nullptr;
-        return actor && actor->Get3D() ? actor : nullptr;
+        const auto object = forms::lookupLoadedRef(ref);
+        return object ? object->As<RE::Actor>() : nullptr;
     }
 }

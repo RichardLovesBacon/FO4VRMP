@@ -108,9 +108,9 @@ TEST_CASE("Protocol: a pose with a NaN or infinity is dropped")
     REQUIRE_FALSE(decodeBytes(encode(inf)));
 }
 
-TEST_CASE("Protocol: version 2 adds the actor packets")
+TEST_CASE("Protocol: version 2 added the actor packets")
 {
-    REQUIRE(PROTOCOL_VERSION == 2);
+    REQUIRE(PROTOCOL_VERSION >= 2);
 }
 
 TEST_CASE("Protocol: actor damage survives encode and decode exactly")
@@ -177,4 +177,63 @@ TEST_CASE("Protocol: actor damage that is not a positive finite number is droppe
     REQUIRE_FALSE(decodeBytes(encode(ActorDamage{ { "Fallout4.esm", 7 }, std::numeric_limits<float>::infinity() })));
     REQUIRE_FALSE(decodeBytes(encode(ActorDamage{ { "Fallout4.esm", 7 }, 0.0f })));
     REQUIRE_FALSE(decodeBytes(encode(ActorDamage{ { "Fallout4.esm", 7 }, -5.0f })));
+}
+
+TEST_CASE("Protocol: version 3 adds the world packets")
+{
+    REQUIRE(PROTOCOL_VERSION == 3);
+}
+
+TEST_CASE("Protocol: the world packets survive encode and decode exactly")
+{
+    const RefPickedUp picked{ { "Fallout4.esm", 0x0002F1A0 } };
+    const ContainerItems taken{ { "Fallout4.esm", 0x000A1B2C }, { "Fallout4.esm", 0x0000000F }, -25 };
+    const ContainerItems stored{ { "DLCRobot.esm", 0x00000801 }, { "Fallout4.esm", 0x0004D00C }, 1 };
+    const RefActivated opened{ { "Fallout4.esm", 0x00012345 } };
+    const RefUnlocked unlocked{ { "Fallout4.esm", 0x00054321 } };
+
+    REQUIRE(std::get<RefPickedUp>(*decodeBytes(encode(picked))) == picked);
+    REQUIRE(std::get<ContainerItems>(*decodeBytes(encode(taken))) == taken);
+    REQUIRE(std::get<ContainerItems>(*decodeBytes(encode(stored))) == stored);
+    REQUIRE(std::get<RefActivated>(*decodeBytes(encode(opened))) == opened);
+    REQUIRE(std::get<RefUnlocked>(*decodeBytes(encode(unlocked))) == unlocked);
+}
+
+TEST_CASE("Protocol: the world packets' sizes and types")
+{
+    const FormRef ref{ "Fallout4.esm", 1 }; // 1 + 12 + 4 bytes
+    REQUIRE(encode(RefPickedUp{ ref }).size() == 6 + 17);
+    REQUIRE(encode(ContainerItems{ ref, ref, -3 }).size() == 6 + 17 + 17 + 4);
+    REQUIRE(encode(RefActivated{ ref }).size() == 6 + 17);
+    REQUIRE(encode(RefUnlocked{ ref }).size() == 6 + 17);
+    REQUIRE(encode(RefPickedUp{ ref })[5] == static_cast<std::uint8_t>(PacketType::RefPickedUp));
+    REQUIRE(encode(ContainerItems{ ref, ref, 1 })[5] == static_cast<std::uint8_t>(PacketType::ContainerItems));
+    REQUIRE(encode(RefActivated{ ref })[5] == static_cast<std::uint8_t>(PacketType::RefActivated));
+    REQUIRE(encode(RefUnlocked{ ref })[5] == static_cast<std::uint8_t>(PacketType::RefUnlocked));
+}
+
+TEST_CASE("Protocol: the item count is a signed little-endian 32-bit number")
+{
+    const FormRef ref{ "A", 1 }; // 1 + 1 + 4 = 6 bytes
+    const auto bytes = encode(ContainerItems{ ref, ref, -2 });
+    REQUIRE(bytes.size() == 6 + 6 + 6 + 4);
+    REQUIRE(bytes[18] == 0xFE);
+    REQUIRE(bytes[19] == 0xFF);
+    REQUIRE(bytes[20] == 0xFF);
+    REQUIRE(bytes[21] == 0xFF);
+}
+
+TEST_CASE("Protocol: damaged world packets are dropped")
+{
+    const FormRef ref{ "Fallout4.esm", 1 };
+    for (const auto& good : { encode(RefPickedUp{ ref }), encode(ContainerItems{ ref, ref, 4 }), encode(RefActivated{ ref }), encode(RefUnlocked{ ref }) }) {
+        auto shortPacket = good;
+        shortPacket.pop_back();
+        REQUIRE_FALSE(decodeBytes(shortPacket));
+        auto longPacket = good;
+        longPacket.push_back(0);
+        REQUIRE_FALSE(decodeBytes(longPacket));
+    }
+    REQUIRE_FALSE(decodeBytes(encode(ContainerItems{ ref, ref, 0 }))); // nothing moved
+    REQUIRE_FALSE(decodeBytes(encode(ContainerItems{ ref, { "", 1 }, 2 })));
 }

@@ -54,8 +54,10 @@ namespace fo4vrmp::net
             std::uint8_t theirVersion = 0;
         };
 
-        // The other player's game reports an actor hurt by its player, or dead: ActorDamage, ActorKilled
-        using Event = std::variant<Connected, Disconnected, PoseReceived, VersionMismatch, ActorDamage, ActorKilled>;
+        // The other player's game reports what happened to actors (ActorDamage, ActorKilled) and what its player did to
+        // the world (RefPickedUp, ContainerItems, RefActivated, RefUnlocked)
+        using Event = std::variant<Connected, Disconnected, PoseReceived, VersionMismatch, ActorDamage, ActorKilled, RefPickedUp, ContainerItems,
+            RefActivated, RefUnlocked>;
 
         Session();
         ~Session();
@@ -75,15 +77,22 @@ namespace fo4vrmp::net
         // Sends our pose, unreliably: a lost one is replaced by the next. Does nothing while not connected.
         void sendPose(const PoseFrame& frame);
 
-        // Sends what happened to an actor, reliably and in order. Does nothing while not connected.
+        // Sends what happened to an actor or the world, reliably and in order: one of the packets an Event can carry,
+        // from ActorDamage on. Does nothing while not connected.
         void sendActorDamage(const ActorDamage& damage);
         void sendActorKilled(const ActorKilled& killed);
+        void sendWorld(const RefPickedUp& picked);
+        void sendWorld(const ContainerItems& items);
+        void sendWorld(const RefActivated& activated);
+        void sendWorld(const RefUnlocked& unlocked);
 
         bool isRunning() const;
         // A link is up and the other player has said hello
         bool isConnected() const;
 
     private:
+        void sendReliable(const Packet& packet);
+
         struct Impl;
         std::unique_ptr<Impl> _impl;
     };
