@@ -48,6 +48,11 @@ iAvatarFormID = 0x7
 # "mirror" mode: how far in front of you your copy stands, in game units (70 is about 1 m).
 fMirrorDistance = 140.0
 
+# Share what happens to enemies and other characters: damage you do to one is done to the same one in
+# the other player's game, and one that dies in either game dies in both. Each game still moves its own.
+# Both players need the same plugins for the same characters to match.
+bShareEnemies = true
+
 
 [Debug]
 

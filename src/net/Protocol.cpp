@@ -168,6 +168,26 @@ namespace fo4vrmp::net
             w.u8(static_cast<std::uint8_t>(type));
         }
 
+        void writeActorRef(Writer& w, const ActorRef& ref)
+        {
+            const std::size_t size = std::min(ref.plugin.size(), MAX_PLUGIN_LENGTH);
+            w.u8(static_cast<std::uint8_t>(size));
+            w.bytes(ref.plugin.data(), size);
+            w.u32(ref.localId);
+        }
+
+        // False for a ref with no plugin name or cut short
+        bool readActorRef(Reader& r, ActorRef& ref)
+        {
+            const std::size_t size = r.u8();
+            if (size == 0) {
+                return false;
+            }
+            ref.plugin = r.string(size);
+            ref.localId = r.u32();
+            return r.ok();
+        }
+
         bool isFinite(const Transform& t)
         {
             for (const float f : { t.pos.x, t.pos.y, t.pos.z, t.rot.x, t.rot.y, t.rot.z, t.rot.w }) {
@@ -198,7 +218,15 @@ namespace fo4vrmp::net
                     w.transform(p.head);
                     w.transform(p.leftHand);
                     w.transform(p.rightHand);
+                } else if constexpr (std::is_same_v<T, ActorDamage>) {
+                    writeHeader(w, PacketType::ActorDamage);
+                    writeActorRef(w, p.actor);
+                    w.f32(p.amount);
+                } else if constexpr (std::is_same_v<T, ActorKilled>) {
+                    writeHeader(w, PacketType::ActorKilled);
+                    writeActorRef(w, p.actor);
                 } else {
+                    static_assert(std::is_same_v<T, Bye>);
                     writeHeader(w, PacketType::Bye);
                 }
             },
@@ -252,6 +280,24 @@ namespace fo4vrmp::net
                 return std::nullopt;
             }
             return f;
+        }
+        case PacketType::ActorDamage: {
+            ActorDamage d;
+            if (!readActorRef(r, d.actor)) {
+                return std::nullopt;
+            }
+            d.amount = r.f32();
+            if (!r.ok() || r.remaining() != 0 || !std::isfinite(d.amount) || d.amount <= 0.0f) {
+                return std::nullopt;
+            }
+            return d;
+        }
+        case PacketType::ActorKilled: {
+            ActorKilled k;
+            if (!readActorRef(r, k.actor) || r.remaining() != 0) {
+                return std::nullopt;
+            }
+            return k;
         }
         case PacketType::Bye:
             if (r.remaining() != 0) {

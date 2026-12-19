@@ -37,5 +37,6 @@ namespace fo4vrmp
         avatarPlugin = section["sAvatarPlugin"].value_or<std::string>("Fallout4.esm");
         avatarFormId = static_cast<std::uint32_t>(section["iAvatarFormID"].value_or<std::int64_t>(0x7));
         mirrorDistance = section["fMirrorDistance"].value_or(140.0f);
+        shareEnemies = section["bShareEnemies"].value_or(true);
     }
 }

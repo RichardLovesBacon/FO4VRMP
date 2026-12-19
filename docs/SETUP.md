@@ -110,9 +110,28 @@ Both of you install the mod, the same version.
 the Commonwealth), each other's character, moving with you. Tell me how smooth it looks: `iSmoothingDelayMs` trades
 smoothness for delay.
 
-## Known limits of phase 1
+### Step 5: shared enemies
 
-- Only bodies are shared. Each player has their own enemies, NPCs, quests and loot.
+Both of you rebuild first (`git pull`, then `cmake --build --preset custom-release`): this version speaks a new
+protocol, and a game with the old one is refused with "the other player has another version of the mod".
+
+Both load the same save (copy the host's `.fos` and `.f4se` to the other player) and stand together near some enemies,
+such as the raiders at Corvega, or the mole rats at Red Rocket.
+
+**You should see:** an enemy one of you shoots loses the same health in the other's game, and one that dies in either
+game falls down in both. The console flashes the commands the mod runs (`DamageActorValue`, `Kill`). Each game still
+moves its own enemies, so the same raider can stand in different places for the two of you: aim at your own.
+
+The log shows `EnemySync:` lines: "died here", "killed by the other player", and every 30 seconds how many reports
+were sent and applied. Send both logs.
+
+To check the sending side alone: host, run `build\Release\fakepeer.exe --join 127.0.0.1`, and shoot an enemy:
+fakepeer prints "the game says Fallout4.esm:xxxxxx lost NN health".
+
+## Known limits
+
+- Quests, loot and the rest of the world stay each player's own. Enemies are shared only as damage and deaths: each game moves its own, and characters the game spawns as it goes
+  (wandering encounters, form IDs starting FF) aren't shared at all. Both players need the same plugins.
 - The other player looks like your own character (the NPC is a copy of the player's base form). `sAvatarPlugin` and
   `iAvatarFormID` can point at any other NPC.
 - Their character is placed in your world, so a save made while they're linked may keep a copy of it. Unlink

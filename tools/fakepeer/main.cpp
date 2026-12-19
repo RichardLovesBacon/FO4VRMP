@@ -93,6 +93,10 @@ int main(int argc, char** argv)
                 std::fprintf(stderr, "fakepeer: the game runs protocol version %u and fakepeer %u: rebuild one of them\n", v->theirVersion, PROTOCOL_VERSION);
             } else if (const auto* p = std::get_if<Session::PoseReceived>(&event)) {
                 anchor = p->frame;
+            } else if (const auto* damage = std::get_if<ActorDamage>(&event)) {
+                std::printf("fakepeer: the game says %s:%06X lost %.1f health\n", damage->actor.plugin.c_str(), damage->actor.localId, damage->amount);
+            } else if (const auto* killed = std::get_if<ActorKilled>(&event)) {
+                std::printf("fakepeer: the game says %s:%06X died\n", killed->actor.plugin.c_str(), killed->actor.localId);
             }
         }
 

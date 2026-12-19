@@ -2,6 +2,7 @@
 
 #include "Config.h"
 #include "core/ModBase.h"
+#include "game/EnemySync.h"
 #include "game/RemoteAvatar.h"
 #include "net/PoseBuffer.h"
 #include "net/Session.h"
@@ -46,6 +47,7 @@ namespace fo4vrmp
         net::Session _session;
         net::PoseBuffer _remotePoses;
         RemoteAvatar _avatar;
+        EnemySync _enemies;
 
         LinkSettings _link;
         std::string _peerName;

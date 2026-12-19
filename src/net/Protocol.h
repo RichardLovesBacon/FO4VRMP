@@ -16,14 +16,17 @@
 namespace fo4vrmp::net
 {
     inline constexpr std::uint32_t PROTOCOL_MAGIC = 0x504D5646; // "FVMP" read as little-endian
-    inline constexpr std::uint8_t PROTOCOL_VERSION = 1;
+    inline constexpr std::uint8_t PROTOCOL_VERSION = 2;
     inline constexpr std::size_t MAX_NAME_LENGTH = 32;
+    inline constexpr std::size_t MAX_PLUGIN_LENGTH = 255;
 
     enum class PacketType : std::uint8_t
     {
         Hello = 1, // sent once on connect: who we are
         Pose = 2, // sent ~30 times a second: where we are
         Bye = 3, // sent on a clean disconnect
+        ActorDamage = 4, // reliable: the local player hurt an actor
+        ActorKilled = 5, // reliable: an actor died in the sender's game
     };
 
     struct Hello
@@ -57,7 +60,34 @@ namespace fo4vrmp::net
         friend bool operator==(const Bye&, const Bye&) = default;
     };
 
-    using Packet = std::variant<Hello, PoseFrame, Bye>;
+    // An actor both games have: a placed reference, named by its plugin's file name and its form ID within that
+    // plugin, so the two games can have different load orders
+    struct ActorRef
+    {
+        std::string plugin; // e.g. "Fallout4.esm", cut to MAX_PLUGIN_LENGTH bytes
+        std::uint32_t localId = 0; // the form ID without the load-order index
+
+        friend bool operator==(const ActorRef&, const ActorRef&) = default;
+    };
+
+    // The sender's player hurt `actor` by `amount` health
+    struct ActorDamage
+    {
+        ActorRef actor;
+        float amount = 0.0f;
+
+        friend bool operator==(const ActorDamage&, const ActorDamage&) = default;
+    };
+
+    // `actor` died in the sender's game
+    struct ActorKilled
+    {
+        ActorRef actor;
+
+        friend bool operator==(const ActorKilled&, const ActorKilled&) = default;
+    };
+
+    using Packet = std::variant<Hello, PoseFrame, Bye, ActorDamage, ActorKilled>;
 
     std::vector<std::uint8_t> encode(const Packet& packet);
 

@@ -54,7 +54,8 @@ namespace fo4vrmp::net
             std::uint8_t theirVersion = 0;
         };
 
-        using Event = std::variant<Connected, Disconnected, PoseReceived, VersionMismatch>;
+        // The other player's game reports an actor hurt by its player, or dead: ActorDamage, ActorKilled
+        using Event = std::variant<Connected, Disconnected, PoseReceived, VersionMismatch, ActorDamage, ActorKilled>;
 
         Session();
         ~Session();
@@ -73,6 +74,10 @@ namespace fo4vrmp::net
 
         // Sends our pose, unreliably: a lost one is replaced by the next. Does nothing while not connected.
         void sendPose(const PoseFrame& frame);
+
+        // Sends what happened to an actor, reliably and in order. Does nothing while not connected.
+        void sendActorDamage(const ActorDamage& damage);
+        void sendActorKilled(const ActorKilled& killed);
 
         bool isRunning() const;
         // A link is up and the other player has said hello

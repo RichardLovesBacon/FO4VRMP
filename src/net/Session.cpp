@@ -7,7 +7,7 @@ namespace fo4vrmp::net
 {
     namespace
     {
-        constexpr std::uint8_t RELIABLE_CHANNEL = 0; // Hello, Bye
+        constexpr std::uint8_t RELIABLE_CHANNEL = 0; // Hello, Bye, what happened to actors
         constexpr std::uint8_t POSE_CHANNEL = 1; // poses: unreliable and sequenced, so a late one is dropped
         constexpr std::size_t CHANNEL_COUNT = 2;
         constexpr auto RECONNECT_INTERVAL = std::chrono::seconds(3);
@@ -91,6 +91,14 @@ namespace fo4vrmp::net
             } else if (const auto* pose = std::get_if<PoseFrame>(&*decoded)) {
                 if (helloReceived) {
                     events.push_back(PoseReceived{ *pose });
+                }
+            } else if (const auto* damage = std::get_if<ActorDamage>(&*decoded)) {
+                if (helloReceived) {
+                    events.push_back(*damage);
+                }
+            } else if (const auto* killed = std::get_if<ActorKilled>(&*decoded)) {
+                if (helloReceived) {
+                    events.push_back(*killed);
                 }
             } else if (std::holds_alternative<Bye>(*decoded)) {
                 enet_peer_disconnect(from, 0);
@@ -202,6 +210,20 @@ namespace fo4vrmp::net
     {
         if (isConnected()) {
             send(_impl->peer, POSE_CHANNEL, frame, 0);
+        }
+    }
+
+    void Session::sendActorDamage(const ActorDamage& damage)
+    {
+        if (isConnected()) {
+            send(_impl->peer, RELIABLE_CHANNEL, damage, ENET_PACKET_FLAG_RELIABLE);
+        }
+    }
+
+    void Session::sendActorKilled(const ActorKilled& killed)
+    {
+        if (isConnected()) {
+            send(_impl->peer, RELIABLE_CHANNEL, killed, ENET_PACKET_FLAG_RELIABLE);
         }
     }
 

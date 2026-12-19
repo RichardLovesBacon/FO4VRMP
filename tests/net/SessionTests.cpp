@@ -68,6 +68,17 @@ TEST_CASE("Session: host and join link up, trade names and poses, and see the ot
     }));
     REQUIRE(find<Session::PoseReceived>(hostEvents)->frame == sent);
 
+    const ActorDamage damage{ { "Fallout4.esm", 0x1234 }, 25.0f };
+    const ActorKilled killed{ { "Fallout4.esm", 0x1234 } };
+    host.sendActorDamage(damage);
+    host.sendActorKilled(killed);
+    REQUIRE(pumpUntil(host, join, hostEvents, joinEvents, [&] {
+        return find<ActorKilled>(joinEvents) != nullptr;
+    }));
+    REQUIRE(find<ActorDamage>(joinEvents) != nullptr);
+    REQUIRE(*find<ActorDamage>(joinEvents) == damage);
+    REQUIRE(*find<ActorKilled>(joinEvents) == killed);
+
     join.stop();
     REQUIRE_FALSE(join.isRunning());
     REQUIRE(pumpUntil(host, join, hostEvents, joinEvents, [&] {

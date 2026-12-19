@@ -107,3 +107,74 @@ TEST_CASE("Protocol: a pose with a NaN or infinity is dropped")
     inf.rightHand.rot.w = std::numeric_limits<float>::infinity();
     REQUIRE_FALSE(decodeBytes(encode(inf)));
 }
+
+TEST_CASE("Protocol: version 2 adds the actor packets")
+{
+    REQUIRE(PROTOCOL_VERSION == 2);
+}
+
+TEST_CASE("Protocol: actor damage survives encode and decode exactly")
+{
+    const ActorDamage damage{ { "Fallout4.esm", 0x0001A4F2 }, 37.5f };
+    const auto decoded = decodeBytes(encode(damage));
+    REQUIRE(decoded);
+    REQUIRE(std::get<ActorDamage>(*decoded) == damage);
+}
+
+TEST_CASE("Protocol: actor damage is header, plugin length, plugin, local ID, amount")
+{
+    const auto bytes = encode(ActorDamage{ { "Fallout4.esm", 0x0001A4F2 }, 1.0f });
+    REQUIRE(bytes.size() == 6 + 1 + 12 + 4 + 4);
+    REQUIRE(bytes[5] == static_cast<std::uint8_t>(PacketType::ActorDamage));
+    REQUIRE(bytes[6] == 12);
+    REQUIRE(bytes[19] == 0xF2);
+    REQUIRE(bytes[20] == 0xA4);
+    REQUIRE(bytes[21] == 0x01);
+    REQUIRE(bytes[22] == 0x00);
+}
+
+TEST_CASE("Protocol: actor killed survives encode and decode exactly")
+{
+    const ActorKilled killed{ { "DLCCoast.esm", 0x00000ABC } };
+    const auto bytes = encode(killed);
+    REQUIRE(bytes.size() == 6 + 1 + 12 + 4);
+    REQUIRE(bytes[5] == static_cast<std::uint8_t>(PacketType::ActorKilled));
+    const auto decoded = decodeBytes(bytes);
+    REQUIRE(decoded);
+    REQUIRE(std::get<ActorKilled>(*decoded) == killed);
+}
+
+TEST_CASE("Protocol: a plugin name is cut to the longest allowed")
+{
+    const auto decoded = decodeBytes(encode(ActorKilled{ { std::string(300, 'p'), 5 } }));
+    REQUIRE(decoded);
+    REQUIRE(std::get<ActorKilled>(*decoded).actor.plugin == std::string(MAX_PLUGIN_LENGTH, 'p'));
+}
+
+TEST_CASE("Protocol: damaged actor packets are dropped")
+{
+    const auto good = encode(ActorDamage{ { "Fallout4.esm", 7 }, 10.0f });
+
+    auto shortPacket = good;
+    shortPacket.pop_back();
+    REQUIRE_FALSE(decodeBytes(shortPacket));
+
+    auto longPacket = good;
+    longPacket.push_back(0);
+    REQUIRE_FALSE(decodeBytes(longPacket));
+
+    auto emptyPlugin = encode(ActorKilled{ { "", 7 } });
+    REQUIRE_FALSE(decodeBytes(emptyPlugin));
+
+    auto oldVersion = good;
+    oldVersion[4] = 1;
+    REQUIRE_FALSE(decodeBytes(oldVersion));
+}
+
+TEST_CASE("Protocol: actor damage that is not a positive finite number is dropped")
+{
+    REQUIRE_FALSE(decodeBytes(encode(ActorDamage{ { "Fallout4.esm", 7 }, std::numeric_limits<float>::quiet_NaN() })));
+    REQUIRE_FALSE(decodeBytes(encode(ActorDamage{ { "Fallout4.esm", 7 }, std::numeric_limits<float>::infinity() })));
+    REQUIRE_FALSE(decodeBytes(encode(ActorDamage{ { "Fallout4.esm", 7 }, 0.0f })));
+    REQUIRE_FALSE(decodeBytes(encode(ActorDamage{ { "Fallout4.esm", 7 }, -5.0f })));
+}

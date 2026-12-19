@@ -200,6 +200,16 @@
         {
           "type": "switcher",
           "valueType": "bool",
+          "text": "Share enemies",
+          "help": "Damage and kills on enemies happen in both players' games.",
+          "default": true,
+          "storage": {
+            "path": ["FO4VRMP", "bShareEnemies"]
+          }
+        },
+        {
+          "type": "switcher",
+          "valueType": "bool",
           "text": "Head and arms follow",
           "help": "Move the other player's head and arms with their headset and controllers.",
           "default": true,

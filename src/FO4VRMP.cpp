@@ -118,6 +118,7 @@ namespace fo4vrmp
         // the character of the session before went with its world
         _avatar.forget();
         _remotePoses.clear();
+        _enemies.clear();
     }
 
     void FO4VRMP::onGameSessionUnloading()
@@ -140,6 +141,9 @@ namespace fo4vrmp
 
         const auto local = readLocalPose();
         sendLocalPose(local, now);
+        if (g_config.shareEnemies && _session.isConnected()) {
+            _enemies.update(_session, now);
+        }
 
         if (_link.mode == Mode::Mirror && local) {
             auto mirrored = net::mirrorPose(*local, g_config.mirrorDistance);
@@ -211,6 +215,7 @@ namespace fo4vrmp
             if (const auto* connected = std::get_if<net::Session::Connected>(&event)) {
                 _peerName = connected->name;
                 _remotePoses.clear();
+                _enemies.clear();
                 logger::info("Link: '{}' linked", _peerName);
                 game::showNotification(std::format("FO4VR Multiplayer: {} linked", _peerName));
             } else if (const auto* disconnected = std::get_if<net::Session::Disconnected>(&event)) {
@@ -223,6 +228,14 @@ namespace fo4vrmp
                 game::showNotification("FO4VR Multiplayer: the other player has another version of the mod");
             } else if (const auto* pose = std::get_if<net::Session::PoseReceived>(&event)) {
                 _remotePoses.push(pose->frame, now);
+            } else if (const auto* damage = std::get_if<net::ActorDamage>(&event)) {
+                if (g_config.shareEnemies && game::isPlayerLoaded()) {
+                    _enemies.applyRemote(*damage, now);
+                }
+            } else if (const auto* killed = std::get_if<net::ActorKilled>(&event)) {
+                if (g_config.shareEnemies && game::isPlayerLoaded()) {
+                    _enemies.applyRemote(*killed);
+                }
             }
         }
     }
