@@ -191,7 +191,7 @@ namespace fo4vrmp
         if (!local || !_session.isConnected() || now < _nextSendMs) {
             return;
         }
-        _nextSendMs = now + 1000 / static_cast<std::uint64_t>(std::max(1, g_config.sendRateHz));
+        _nextSendMs = now + 1000 / static_cast<std::uint64_t>((std::max)(1, g_config.sendRateHz));
 
         net::PoseFrame frame = *local;
         frame.seq = _sendSeq++;
