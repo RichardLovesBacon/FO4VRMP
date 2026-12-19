@@ -18,9 +18,7 @@ namespace fo4vrmp
      * The game's events (container changed, activate) are queued as they come and handled in update.
      * Game thread only, but for the event sinks.
      */
-    class WorldSync :
-        public RE::BSTEventSink<RE::TESContainerChangedEvent>,
-        public RE::BSTEventSink<RE::TESActivateEvent>
+    class WorldSync : public RE::BSTEventSink<RE::TESContainerChangedEvent>, public RE::BSTEventSink<RE::TESActivateEvent>
     {
     public:
         // Starts listening to the game's events; call once the game's data is loaded

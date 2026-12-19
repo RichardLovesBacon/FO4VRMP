@@ -160,8 +160,12 @@ namespace fo4vrmp
         if (!container || !item) {
             return;
         }
-        logger::info("WorldSync: the other player {} {} of {} {} {}", items.count < 0 ? "took" : "put", std::abs(items.count), describe(items.item),
-            items.count < 0 ? "from" : "in", describe(items.container));
+        logger::info("WorldSync: the other player {} {} of {} {} {}",
+            items.count < 0 ? "took" : "put",
+            std::abs(items.count),
+            describe(items.item),
+            items.count < 0 ? "from" : "in",
+            describe(items.container));
         if (items.count < 0) {
             run(std::format("{:08X}.RemoveItem {:08X} {}", container->GetFormID(), item->GetFormID(), -items.count));
         } else {
