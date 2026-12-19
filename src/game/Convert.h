@@ -6,9 +6,15 @@
 
 namespace fo4vrmp::convert
 {
-    inline net::Vec3 toNet(const RE::NiPoint3& p) { return { p.x, p.y, p.z }; }
+    inline net::Vec3 toNet(const RE::NiPoint3& p)
+    {
+        return { p.x, p.y, p.z };
+    }
 
-    inline RE::NiPoint3 toGame(const net::Vec3& v) { return { v.x, v.y, v.z }; }
+    inline RE::NiPoint3 toGame(const net::Vec3& v)
+    {
+        return { v.x, v.y, v.z };
+    }
 
     // A NiMatrix3 holds the transpose of the matrix that rotates a column vector: a node's world rotation is
     // local * parent, and a point goes to world as parent.rotate.Transpose() * p (MatrixUtils::localToWorldPoint). The
@@ -37,5 +43,8 @@ namespace fo4vrmp::convert
         return m;
     }
 
-    inline net::Transform toNet(const RE::NiTransform& t) { return { toNet(t.translate), toNet(t.rotate) }; }
+    inline net::Transform toNet(const RE::NiTransform& t)
+    {
+        return { toNet(t.translate), toNet(t.rotate) };
+    }
 }

@@ -5,9 +5,7 @@
   "help": "See and be seen by another Fallout 4 VR player in your world.",
   "category": "VR",
   "specVersion": 1,
-  "f4sePluginRequirements": [
-    "FO4VRMP"
-  ],
+  "f4sePluginRequirements": ["FO4VRMP"],
   "files": {
     "config": {
       "format": "toml",
@@ -69,10 +67,7 @@
             ]
           },
           "storage": {
-            "path": [
-              "Debug",
-              "iLogLevel"
-            ]
+            "path": ["Debug", "iLogLevel"]
           }
         },
         {
@@ -82,10 +77,7 @@
           "help": "Draws the mod's debug overlay in the world.",
           "default": true,
           "storage": {
-            "path": [
-              "Debug",
-              "bDebugDrawEnabled"
-            ]
+            "path": ["Debug", "bDebugDrawEnabled"]
           }
         }
       ]
@@ -127,10 +119,7 @@
             ]
           },
           "storage": {
-            "path": [
-              "FO4VRMP",
-              "sMode"
-            ]
+            "path": ["FO4VRMP", "sMode"]
           }
         },
         {
@@ -144,10 +133,7 @@
             "maxLength": 64
           },
           "storage": {
-            "path": [
-              "FO4VRMP",
-              "sAddress"
-            ]
+            "path": ["FO4VRMP", "sAddress"]
           }
         },
         {
@@ -161,10 +147,7 @@
             "max": 65535
           },
           "storage": {
-            "path": [
-              "FO4VRMP",
-              "iPort"
-            ]
+            "path": ["FO4VRMP", "iPort"]
           }
         },
         {
@@ -178,10 +161,7 @@
             "maxLength": 32
           },
           "storage": {
-            "path": [
-              "FO4VRMP",
-              "sPlayerName"
-            ]
+            "path": ["FO4VRMP", "sPlayerName"]
           }
         },
         {
@@ -199,10 +179,7 @@
             "unit": "ms"
           },
           "storage": {
-            "path": [
-              "FO4VRMP",
-              "iSmoothingDelayMs"
-            ]
+            "path": ["FO4VRMP", "iSmoothingDelayMs"]
           }
         },
         {
@@ -217,10 +194,7 @@
             "step": 5
           },
           "storage": {
-            "path": [
-              "FO4VRMP",
-              "iSendRateHz"
-            ]
+            "path": ["FO4VRMP", "iSendRateHz"]
           }
         },
         {
@@ -230,10 +204,7 @@
           "help": "Move the other player's head and arms with their headset and controllers.",
           "default": true,
           "storage": {
-            "path": [
-              "FO4VRMP",
-              "bDriveBones"
-            ]
+            "path": ["FO4VRMP", "bDriveBones"]
           }
         },
         {
@@ -248,10 +219,7 @@
             "step": 10.0
           },
           "storage": {
-            "path": [
-              "FO4VRMP",
-              "fMirrorDistance"
-            ]
+            "path": ["FO4VRMP", "fMirrorDistance"]
           }
         }
       ]

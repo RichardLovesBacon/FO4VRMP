@@ -7,7 +7,7 @@ using namespace fo4vrmp::net::test;
 TEST_CASE("ArmIK: the elbow keeps both bone lengths when the target is in reach")
 {
     const Vec3 shoulder{ 0, 0, 100 };
-    const Vec3 pole{ 0, -50, 50 };  // behind and below
+    const Vec3 pole{ 0, -50, 50 }; // behind and below
     for (const Vec3 target : { Vec3{ 30, 20, 80 }, Vec3{ 0, 40, 100 }, Vec3{ -10, 10, 60 } }) {
         const Vec3 elbow = solveElbow(shoulder, 30.0f, 28.0f, target, pole);
         REQUIRE_THAT(length(elbow - shoulder), WithinAbs(30.0, 1e-2));

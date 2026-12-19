@@ -11,7 +11,10 @@ namespace
 {
     constexpr std::uint64_t OFFSET = 1000;
 
-    PoseBuffer::Settings settings() { return { .delayMs = 100, .staleMs = 2000, .capacity = 64 }; }
+    PoseBuffer::Settings settings()
+    {
+        return { .delayMs = 100, .staleMs = 2000, .capacity = 64 };
+    }
 
     void pushAt(PoseBuffer& buffer, std::uint32_t seq, std::uint32_t senderMs, std::uint32_t spaceId = 7)
     {
@@ -119,7 +122,7 @@ TEST_CASE("PoseBuffer: the sender's 32-bit clock wrapping doesn't break playback
     PoseBuffer buffer(settings());
     const std::uint32_t start = 0xFFFFFFFFu - 40;
     for (std::uint32_t i = 0; i < 6; ++i) {
-        const std::uint32_t t = start + i * 33;  // wraps past zero after the second frame
+        const std::uint32_t t = start + i * 33; // wraps past zero after the second frame
         buffer.push(poseAt(i, t, static_cast<float>(i)), 10'000 + i * 33);
     }
     REQUIRE(buffer.size() == 6);

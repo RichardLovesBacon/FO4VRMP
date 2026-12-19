@@ -26,8 +26,9 @@ namespace fo4vrmp::net
         };
 
         PoseBuffer() = default;
-        explicit PoseBuffer(Settings settings) :
-            _settings(settings)
+
+        explicit PoseBuffer(Settings settings)
+            : _settings(settings)
         {}
 
         // Adds a frame received at `localNowMs` (this machine's clock). A frame older than every kept one, or one
@@ -41,19 +42,22 @@ namespace fo4vrmp::net
 
         void clear();
 
-        std::size_t size() const { return _frames.size(); }
+        std::size_t size() const
+        {
+            return _frames.size();
+        }
 
     private:
         struct Entry
         {
-            std::int64_t senderTimeMs;  // unwrapped
+            std::int64_t senderTimeMs; // unwrapped
             PoseFrame frame;
         };
 
         std::int64_t unwrap(std::uint32_t senderTimeMs);
 
         Settings _settings;
-        std::deque<Entry> _frames;  // sorted by senderTimeMs
+        std::deque<Entry> _frames; // sorted by senderTimeMs
         bool _hasTime = false;
         std::uint32_t _lastRawTimeMs = 0;
         std::int64_t _lastUnwrappedMs = 0;

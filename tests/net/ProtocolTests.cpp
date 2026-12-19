@@ -21,7 +21,10 @@ namespace
         return f;
     }
 
-    std::optional<Packet> decodeBytes(const std::vector<std::uint8_t>& bytes) { return decode(std::span<const std::uint8_t>(bytes)); }
+    std::optional<Packet> decodeBytes(const std::vector<std::uint8_t>& bytes)
+    {
+        return decode(std::span<const std::uint8_t>(bytes));
+    }
 }
 
 TEST_CASE("Protocol: a pose survives encode and decode exactly")

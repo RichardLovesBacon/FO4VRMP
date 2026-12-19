@@ -55,18 +55,24 @@ TEST_CASE("Session: host and join link up, trade names and poses, and see the ot
 
     std::vector<Session::Event> hostEvents;
     std::vector<Session::Event> joinEvents;
-    REQUIRE(pumpUntil(host, join, hostEvents, joinEvents, [&] { return host.isConnected() && join.isConnected(); }));
+    REQUIRE(pumpUntil(host, join, hostEvents, joinEvents, [&] {
+        return host.isConnected() && join.isConnected();
+    }));
     REQUIRE(find<Session::Connected>(hostEvents)->name == "Joiny");
     REQUIRE(find<Session::Connected>(joinEvents)->name == "Hosty");
 
     const PoseFrame sent = poseAt(1, 1234, 42.0f, 0x3C);
     join.sendPose(sent);
-    REQUIRE(pumpUntil(host, join, hostEvents, joinEvents, [&] { return find<Session::PoseReceived>(hostEvents) != nullptr; }));
+    REQUIRE(pumpUntil(host, join, hostEvents, joinEvents, [&] {
+        return find<Session::PoseReceived>(hostEvents) != nullptr;
+    }));
     REQUIRE(find<Session::PoseReceived>(hostEvents)->frame == sent);
 
     join.stop();
     REQUIRE_FALSE(join.isRunning());
-    REQUIRE(pumpUntil(host, join, hostEvents, joinEvents, [&] { return find<Session::Disconnected>(hostEvents) != nullptr; }));
+    REQUIRE(pumpUntil(host, join, hostEvents, joinEvents, [&] {
+        return find<Session::Disconnected>(hostEvents) != nullptr;
+    }));
     REQUIRE_FALSE(host.isConnected());
 }
 

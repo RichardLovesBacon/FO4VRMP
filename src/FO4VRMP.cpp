@@ -119,8 +119,7 @@ namespace fo4vrmp
             remote.reset();
         }
 
-        _avatar.update(local ? remote : std::nullopt,
-            { .basePlugin = g_config.avatarPlugin, .baseFormId = g_config.avatarFormId, .driveBones = g_config.driveBones });
+        _avatar.update(local ? remote : std::nullopt, { .basePlugin = g_config.avatarPlugin, .baseFormId = g_config.avatarFormId, .driveBones = g_config.driveBones });
     }
 
     /**

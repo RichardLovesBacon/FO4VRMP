@@ -14,9 +14,21 @@ namespace fo4vrmp::net
         float y = 0.0f;
         float z = 0.0f;
 
-        friend Vec3 operator+(const Vec3& a, const Vec3& b) { return { a.x + b.x, a.y + b.y, a.z + b.z }; }
-        friend Vec3 operator-(const Vec3& a, const Vec3& b) { return { a.x - b.x, a.y - b.y, a.z - b.z }; }
-        friend Vec3 operator*(const Vec3& a, float s) { return { a.x * s, a.y * s, a.z * s }; }
+        friend Vec3 operator+(const Vec3& a, const Vec3& b)
+        {
+            return { a.x + b.x, a.y + b.y, a.z + b.z };
+        }
+
+        friend Vec3 operator-(const Vec3& a, const Vec3& b)
+        {
+            return { a.x - b.x, a.y - b.y, a.z - b.z };
+        }
+
+        friend Vec3 operator*(const Vec3& a, float s)
+        {
+            return { a.x * s, a.y * s, a.z * s };
+        }
+
         friend bool operator==(const Vec3&, const Vec3&) = default;
     };
 
@@ -42,12 +54,30 @@ namespace fo4vrmp::net
         friend bool operator==(const Transform&, const Transform&) = default;
     };
 
-    inline float dot(const Vec3& a, const Vec3& b) { return a.x * b.x + a.y * b.y + a.z * b.z; }
-    inline Vec3 cross(const Vec3& a, const Vec3& b) { return { a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x }; }
-    inline float length(const Vec3& v) { return std::sqrt(dot(v, v)); }
-    inline Vec3 lerp(const Vec3& a, const Vec3& b, float t) { return a + (b - a) * t; }
+    inline float dot(const Vec3& a, const Vec3& b)
+    {
+        return a.x * b.x + a.y * b.y + a.z * b.z;
+    }
 
-    inline float dot(const Quat& a, const Quat& b) { return a.x * b.x + a.y * b.y + a.z * b.z + a.w * b.w; }
+    inline Vec3 cross(const Vec3& a, const Vec3& b)
+    {
+        return { a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x };
+    }
+
+    inline float length(const Vec3& v)
+    {
+        return std::sqrt(dot(v, v));
+    }
+
+    inline Vec3 lerp(const Vec3& a, const Vec3& b, float t)
+    {
+        return a + (b - a) * t;
+    }
+
+    inline float dot(const Quat& a, const Quat& b)
+    {
+        return a.x * b.x + a.y * b.y + a.z * b.z + a.w * b.w;
+    }
 
     inline Quat normalize(const Quat& q)
     {
@@ -67,7 +97,10 @@ namespace fo4vrmp::net
         return normalize({ a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t, a.z + (b.z - a.z) * t, a.w + (b.w - a.w) * t });
     }
 
-    inline Transform lerp(const Transform& a, const Transform& b, float t) { return { lerp(a.pos, b.pos, t), nlerp(a.rot, b.rot, t) }; }
+    inline Transform lerp(const Transform& a, const Transform& b, float t)
+    {
+        return { lerp(a.pos, b.pos, t), nlerp(a.rot, b.rot, t) };
+    }
 
     inline Quat quatFromMat3(const Mat3& m)
     {
@@ -107,17 +140,23 @@ namespace fo4vrmp::net
         const float xx = q.x * q.x, yy = q.y * q.y, zz = q.z * q.z;
         const float xy = q.x * q.y, xz = q.x * q.z, yz = q.y * q.z;
         const float wx = q.w * q.x, wy = q.w * q.y, wz = q.w * q.z;
-        return { { { 1 - 2 * (yy + zz), 2 * (xy - wz), 2 * (xz + wy) },
-            { 2 * (xy + wz), 1 - 2 * (xx + zz), 2 * (yz - wx) },
-            { 2 * (xz - wy), 2 * (yz + wx), 1 - 2 * (xx + yy) } } };
+        return {
+            { { 1 - 2 * (yy + zz), 2 * (xy - wz), 2 * (xz + wy) }, { 2 * (xy + wz), 1 - 2 * (xx + zz), 2 * (yz - wx) }, { 2 * (xz - wy), 2 * (yz + wx), 1 - 2 * (xx + yy) } }
+        };
     }
 
     // A rotation of `radians` about the world Z (up) axis
-    inline Quat quatFromYaw(float radians) { return { 0.0f, 0.0f, std::sin(radians * 0.5f), std::cos(radians * 0.5f) }; }
+    inline Quat quatFromYaw(float radians)
+    {
+        return { 0.0f, 0.0f, std::sin(radians * 0.5f), std::cos(radians * 0.5f) };
+    }
 
     // The game's heading (TESObjectREFR angle.z) as a rotation: 0 faces +Y (north) and it grows clockwise seen from
     // above, so a heading h faces (sin h, cos h) and is a yaw of -h
-    inline Quat quatFromHeading(float heading) { return quatFromYaw(-heading); }
+    inline Quat quatFromHeading(float heading)
+    {
+        return quatFromYaw(-heading);
+    }
 
     inline Vec3 rotate(const Quat& q, const Vec3& v)
     {
@@ -140,11 +179,16 @@ namespace fo4vrmp::net
 
     inline Quat operator*(const Quat& a, const Quat& b)
     {
-        return { a.w * b.x + a.x * b.w + a.y * b.z - a.z * b.y, a.w * b.y - a.x * b.z + a.y * b.w + a.z * b.x, a.w * b.z + a.x * b.y - a.y * b.x + a.z * b.w,
+        return { a.w * b.x + a.x * b.w + a.y * b.z - a.z * b.y,
+            a.w * b.y - a.x * b.z + a.y * b.w + a.z * b.x,
+            a.w * b.z + a.x * b.y - a.y * b.x + a.z * b.w,
             a.w * b.w - a.x * b.x - a.y * b.y - a.z * b.z };
     }
 
-    inline Quat conjugate(const Quat& q) { return { -q.x, -q.y, -q.z, q.w }; }
+    inline Quat conjugate(const Quat& q)
+    {
+        return { -q.x, -q.y, -q.z, q.w };
+    }
 
     // The shortest rotation that turns direction `from` into direction `to`
     inline Quat rotationBetween(const Vec3& fromDir, const Vec3& toDir)
@@ -176,5 +220,8 @@ namespace fo4vrmp::net
         return out;
     }
 
-    inline Mat3 transpose(const Mat3& m) { return { { { m[0][0], m[1][0], m[2][0] }, { m[0][1], m[1][1], m[2][1] }, { m[0][2], m[1][2], m[2][2] } } }; }
+    inline Mat3 transpose(const Mat3& m)
+    {
+        return { { { m[0][0], m[1][0], m[2][0] }, { m[0][1], m[1][1], m[2][1] }, { m[0][2], m[1][2], m[2][2] } } };
+    }
 }

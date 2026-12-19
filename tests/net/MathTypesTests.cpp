@@ -54,8 +54,11 @@ TEST_CASE("MathTypes: lerp of positions")
 
 TEST_CASE("MathTypes: rotationBetween turns one direction into the other")
 {
-    for (const auto& [from, to] : { std::pair{ Vec3{ 1, 0, 0 }, Vec3{ 0, 1, 0 } }, std::pair{ Vec3{ 1, 2, 3 }, Vec3{ -3, 0.5f, 2 } }, std::pair{ Vec3{ 0, 0, 1 }, Vec3{ 0, 0, -1 } },
-             std::pair{ Vec3{ 1, 0, 0 }, Vec3{ -1, 0, 0 } }, std::pair{ Vec3{ 0, 1, 0 }, Vec3{ 0, 2, 0 } } }) {
+    for (const auto& [from, to] : { std::pair{ Vec3{ 1, 0, 0 }, Vec3{ 0, 1, 0 } },
+             std::pair{ Vec3{ 1, 2, 3 }, Vec3{ -3, 0.5f, 2 } },
+             std::pair{ Vec3{ 0, 0, 1 }, Vec3{ 0, 0, -1 } },
+             std::pair{ Vec3{ 1, 0, 0 }, Vec3{ -1, 0, 0 } },
+             std::pair{ Vec3{ 0, 1, 0 }, Vec3{ 0, 2, 0 } } }) {
         requireNear(rotate(rotationBetween(from, to), normalize(from)), normalize(to));
     }
 }

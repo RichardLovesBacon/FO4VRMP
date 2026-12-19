@@ -20,8 +20,8 @@ namespace fo4vrmp
     class Config : public ConfigBase
     {
     public:
-        Config() :
-            ConfigBase(Version::PROJECT, IDR_CONFIG)
+        Config()
+            : ConfigBase(Version::PROJECT, IDR_CONFIG)
         {}
 
         // the values, read in loadConfigInternal with the same defaults

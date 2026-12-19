@@ -19,9 +19,15 @@ namespace fo4vrmp
         }
 
         // Turns `node` by `delta`, a rotation in world space
-        void rotateInWorld(RE::NiAVObject* node, const net::Quat& delta) { setWorldRotation(node, delta * convert::toNet(node->world.rotate)); }
+        void rotateInWorld(RE::NiAVObject* node, const net::Quat& delta)
+        {
+            setWorldRotation(node, delta * convert::toNet(node->world.rotate));
+        }
 
-        net::Vec3 worldPos(const RE::NiAVObject* node) { return convert::toNet(node->world.translate); }
+        net::Vec3 worldPos(const RE::NiAVObject* node)
+        {
+            return convert::toNet(node->world.translate);
+        }
     }
 
     RE::Actor* RemoteAvatar::getActor() const
@@ -33,7 +39,10 @@ namespace fo4vrmp
         return ref ? ref->As<RE::Actor>() : nullptr;
     }
 
-    bool RemoteAvatar::isSpawned() const { return getActor() != nullptr; }
+    bool RemoteAvatar::isSpawned() const
+    {
+        return getActor() != nullptr;
+    }
 
     void RemoteAvatar::update(const std::optional<net::PoseFrame>& pose, const Settings& settings)
     {
@@ -107,7 +116,10 @@ namespace fo4vrmp
         _handle.reset();
     }
 
-    void RemoteAvatar::forget() { _handle.reset(); }
+    void RemoteAvatar::forget()
+    {
+        _handle.reset();
+    }
 
     void RemoteAvatar::placeBody(RE::Actor* actor, const net::PoseFrame& pose)
     {

@@ -27,9 +27,9 @@ namespace fo4vrmp::net
         struct Config
         {
             Mode mode = Mode::Host;
-            std::string address = "127.0.0.1";  // Join: the host's address or name
-            std::uint16_t port = DEFAULT_PORT;  // Host: the port to listen on; Join: the host's port
-            std::string name = "Player";        // our name, shown to the other player
+            std::string address = "127.0.0.1"; // Join: the host's address or name
+            std::uint16_t port = DEFAULT_PORT; // Host: the port to listen on; Join: the host's port
+            std::string name = "Player"; // our name, shown to the other player
         };
 
         // The other player said hello, with a matching protocol version

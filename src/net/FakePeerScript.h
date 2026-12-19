@@ -11,10 +11,10 @@ namespace fo4vrmp::net
 {
     struct FakePeerSettings
     {
-        float radius = 150.0f;        // game units from the real player, about 2 m
-        float lapSeconds = 20.0f;     // one walk around the circle
-        float eyeHeight = 120.0f;     // the headset above the feet
-        float waveSeconds = 1.5f;     // one wave of the right hand
+        float radius = 150.0f; // game units from the real player, about 2 m
+        float lapSeconds = 20.0f; // one walk around the circle
+        float eyeHeight = 120.0f; // the headset above the feet
+        float waveSeconds = 1.5f; // one wave of the right hand
     };
 
     // The fake player's pose `seconds` after it started, around `anchor`, the real player's latest pose: it takes its

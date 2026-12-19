@@ -1,5 +1,5 @@
-#include "TestHelpers.h"
 #include <numbers>
+#include "TestHelpers.h"
 
 #include "net/FakePeerScript.h"
 
@@ -41,7 +41,7 @@ TEST_CASE("FakePeerScript: faces along its path")
 TEST_CASE("FakePeerScript: the right hand waves")
 {
     const PoseFrame anchor = poseAt(0, 0, 0.0f);
-    const FakePeerSettings settings{ .lapSeconds = 1e9f };  // stand still to watch the hand
+    const FakePeerSettings settings{ .lapSeconds = 1e9f }; // stand still to watch the hand
     const Vec3 a = fakePeerPose(anchor, 0.375, 0, 0, settings).rightHand.pos;
     const Vec3 b = fakePeerPose(anchor, 1.125, 0, 0, settings).rightHand.pos;
     REQUIRE(length(a - b) > 20.0f);
@@ -50,9 +50,9 @@ TEST_CASE("FakePeerScript: the right hand waves")
 TEST_CASE("FakePeerScript: the mirror stands in front of the player, facing them")
 {
     PoseFrame self = poseAt(3, 500, 0.0f, 0x3C);
-    self.body = { { 100.0f, 200.0f, 10.0f }, quatFromHeading(std::numbers::pi_v<float> / 2) };  // facing +X
-    self.head = { { 105.0f, 200.0f, 130.0f }, self.body.rot };                                    // a little ahead of the feet
-    self.rightHand = { { 110.0f, 180.0f, 90.0f }, self.body.rot };                                // to the right (-Y facing +X)
+    self.body = { { 100.0f, 200.0f, 10.0f }, quatFromHeading(std::numbers::pi_v<float> / 2) }; // facing +X
+    self.head = { { 105.0f, 200.0f, 130.0f }, self.body.rot }; // a little ahead of the feet
+    self.rightHand = { { 110.0f, 180.0f, 90.0f }, self.body.rot }; // to the right (-Y facing +X)
 
     const PoseFrame m = mirrorPose(self, 140.0f);
     REQUIRE(m.spaceId == self.spaceId);

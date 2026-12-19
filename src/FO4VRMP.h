@@ -11,8 +11,8 @@ namespace fo4vrmp
     class FO4VRMP : public ModBase
     {
     public:
-        FO4VRMP() :
-            ModBase(Version::PROJECT, Version::NAME, &g_config, { .trampolineAllocationSize = 64, .setupMainGameLoop = true })
+        FO4VRMP()
+            : ModBase(Version::PROJECT, Version::NAME, &g_config, { .trampolineAllocationSize = 64, .setupMainGameLoop = true })
         {}
 
     protected:

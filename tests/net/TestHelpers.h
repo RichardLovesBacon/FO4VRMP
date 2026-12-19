@@ -18,7 +18,10 @@ namespace fo4vrmp::net::test
     }
 
     // The same rotation: q and -q are
-    inline void requireSameRotation(const Quat& a, const Quat& b, float eps = 1e-5f) { REQUIRE_THAT(std::abs(dot(a, b)), WithinAbs(1.0, eps)); }
+    inline void requireSameRotation(const Quat& a, const Quat& b, float eps = 1e-5f)
+    {
+        REQUIRE_THAT(std::abs(dot(a, b)), WithinAbs(1.0, eps));
+    }
 
     // A pose with its body at x along the X axis, for tests that follow one number through
     inline PoseFrame poseAt(std::uint32_t seq, std::uint32_t timeMs, float x, std::uint32_t spaceId = 7)

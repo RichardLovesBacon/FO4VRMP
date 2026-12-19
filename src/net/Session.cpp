@@ -7,8 +7,8 @@ namespace fo4vrmp::net
 {
     namespace
     {
-        constexpr std::uint8_t RELIABLE_CHANNEL = 0;  // Hello, Bye
-        constexpr std::uint8_t POSE_CHANNEL = 1;      // poses: unreliable and sequenced, so a late one is dropped
+        constexpr std::uint8_t RELIABLE_CHANNEL = 0; // Hello, Bye
+        constexpr std::uint8_t POSE_CHANNEL = 1; // poses: unreliable and sequenced, so a late one is dropped
         constexpr std::size_t CHANNEL_COUNT = 2;
         constexpr auto RECONNECT_INTERVAL = std::chrono::seconds(3);
 
@@ -45,9 +45,9 @@ namespace fo4vrmp::net
     {
         Config config;
         ENetHost* host = nullptr;
-        ENetPeer* peer = nullptr;  // the other player's link, once it is up
+        ENetPeer* peer = nullptr; // the other player's link, once it is up
         bool helloReceived = false;
-        bool versionMismatch = false;  // a Join stops retrying a host that runs another version
+        bool versionMismatch = false; // a Join stops retrying a host that runs another version
         std::chrono::steady_clock::time_point nextConnectAttempt{};
 
         void connect()
@@ -99,11 +99,14 @@ namespace fo4vrmp::net
         }
     };
 
-    Session::Session() :
-        _impl(std::make_unique<Impl>())
+    Session::Session()
+        : _impl(std::make_unique<Impl>())
     {}
 
-    Session::~Session() { stop(); }
+    Session::~Session()
+    {
+        stop();
+    }
 
     bool Session::start(const Config& config, std::string& error)
     {
@@ -168,7 +171,7 @@ namespace fo4vrmp::net
             switch (event.type) {
             case ENET_EVENT_TYPE_CONNECT:
                 if (_impl->peer && _impl->peer != event.peer) {
-                    enet_peer_disconnect(event.peer, 0);  // a host takes one player
+                    enet_peer_disconnect(event.peer, 0); // a host takes one player
                     break;
                 }
                 _impl->peer = event.peer;
@@ -202,7 +205,13 @@ namespace fo4vrmp::net
         }
     }
 
-    bool Session::isRunning() const { return _impl->host != nullptr; }
+    bool Session::isRunning() const
+    {
+        return _impl->host != nullptr;
+    }
 
-    bool Session::isConnected() const { return _impl->peer && _impl->helloReceived; }
+    bool Session::isConnected() const
+    {
+        return _impl->peer && _impl->helloReceived;
+    }
 }

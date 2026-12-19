@@ -27,9 +27,7 @@
       "name": "custom-package",
       "configurePreset": "custom",
       "configuration": "Release",
-      "targets": [
-        "package_mod"
-      ]
+      "targets": ["package_mod"]
     },
     {
       "name": "custom-tracy",

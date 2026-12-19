@@ -29,7 +29,9 @@ namespace fo4vrmp::net
         if (!_frames.empty() && senderTime < _frames.front().senderTimeMs) {
             return;
         }
-        if (std::ranges::any_of(_frames, [&](const Entry& e) { return e.frame.seq == frame.seq; })) {
+        if (std::ranges::any_of(_frames, [&](const Entry& e) {
+                return e.frame.seq == frame.seq;
+            })) {
             return;
         }
 

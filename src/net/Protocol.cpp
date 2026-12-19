@@ -16,7 +16,10 @@ namespace fo4vrmp::net
         class Writer
         {
         public:
-            void u8(std::uint8_t v) { _out.push_back(v); }
+            void u8(std::uint8_t v)
+            {
+                _out.push_back(v);
+            }
 
             void u32(std::uint32_t v)
             {
@@ -25,7 +28,10 @@ namespace fo4vrmp::net
                 }
             }
 
-            void f32(float v) { u32(std::bit_cast<std::uint32_t>(v)); }
+            void f32(float v)
+            {
+                u32(std::bit_cast<std::uint32_t>(v));
+            }
 
             void vec3(const Vec3& v)
             {
@@ -54,7 +60,10 @@ namespace fo4vrmp::net
                 _out.insert(_out.end(), p, p + size);
             }
 
-            std::vector<std::uint8_t> take() { return std::move(_out); }
+            std::vector<std::uint8_t> take()
+            {
+                return std::move(_out);
+            }
 
         private:
             std::vector<std::uint8_t> _out;
@@ -64,12 +73,19 @@ namespace fo4vrmp::net
         class Reader
         {
         public:
-            explicit Reader(std::span<const std::uint8_t> in) :
-                _in(in)
+            explicit Reader(std::span<const std::uint8_t> in)
+                : _in(in)
             {}
 
-            bool ok() const { return _ok; }
-            std::size_t remaining() const { return _ok ? _in.size() - _pos : 0; }
+            bool ok() const
+            {
+                return _ok;
+            }
+
+            std::size_t remaining() const
+            {
+                return _ok ? _in.size() - _pos : 0;
+            }
 
             std::uint8_t u8()
             {
@@ -91,7 +107,10 @@ namespace fo4vrmp::net
                 return v;
             }
 
-            float f32() { return std::bit_cast<float>(u32()); }
+            float f32()
+            {
+                return std::bit_cast<float>(u32());
+            }
 
             Vec3 vec3()
             {
@@ -216,25 +235,24 @@ namespace fo4vrmp::net
         }
 
         switch (type) {
-        case PacketType::Pose:
-            {
-                if (r.remaining() != POSE_SIZE) {
-                    return std::nullopt;
-                }
-                PoseFrame f;
-                f.seq = r.u32();
-                f.senderTimeMs = r.u32();
-                f.spaceId = r.u32();
-                f.body = r.transform();
-                f.head = r.transform();
-                f.leftHand = r.transform();
-                f.rightHand = r.transform();
-                // a NaN would spread through the smoothing and into the game's scene graph
-                if (!r.ok() || !isFinite(f.body) || !isFinite(f.head) || !isFinite(f.leftHand) || !isFinite(f.rightHand)) {
-                    return std::nullopt;
-                }
-                return f;
+        case PacketType::Pose: {
+            if (r.remaining() != POSE_SIZE) {
+                return std::nullopt;
             }
+            PoseFrame f;
+            f.seq = r.u32();
+            f.senderTimeMs = r.u32();
+            f.spaceId = r.u32();
+            f.body = r.transform();
+            f.head = r.transform();
+            f.leftHand = r.transform();
+            f.rightHand = r.transform();
+            // a NaN would spread through the smoothing and into the game's scene graph
+            if (!r.ok() || !isFinite(f.body) || !isFinite(f.head) || !isFinite(f.leftHand) || !isFinite(f.rightHand)) {
+                return std::nullopt;
+            }
+            return f;
+        }
         case PacketType::Bye:
             if (r.remaining() != 0) {
                 return std::nullopt;
