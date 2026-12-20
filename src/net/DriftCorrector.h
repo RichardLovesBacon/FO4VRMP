@@ -21,6 +21,7 @@ namespace fo4vrmp::net
         };
 
         DriftCorrector() = default;
+
         explicit DriftCorrector(const Settings& settings)
             : _settings(settings)
         {}
