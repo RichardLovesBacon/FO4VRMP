@@ -2,8 +2,8 @@
 
 #include <chrono>
 #include <cstring>
-#include <span>
 #include <format>
+#include <span>
 
 #include "core/common/CallSiteHook.h"
 #include "core/devbench/DevBench.h"

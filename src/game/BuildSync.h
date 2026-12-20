@@ -20,9 +20,10 @@ namespace fo4vrmp
      * The game's workshop events are queued as they come and handled in update.
      * Game thread only, but for the event sinks.
      */
-    class BuildSync : public RE::BSTEventSink<RE::Workshop::ItemPlacedEvent>,
-                      public RE::BSTEventSink<RE::Workshop::ItemMovedEvent>,
-                      public RE::BSTEventSink<RE::Workshop::ItemDestroyedEvent>
+    class BuildSync :
+        public RE::BSTEventSink<RE::Workshop::ItemPlacedEvent>,
+        public RE::BSTEventSink<RE::Workshop::ItemMovedEvent>,
+        public RE::BSTEventSink<RE::Workshop::ItemDestroyedEvent>
     {
     public:
         // Starts listening to the game's workshop events; call once the game's data is loaded
