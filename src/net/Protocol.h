@@ -17,10 +17,11 @@
 namespace fo4vrmp::net
 {
     inline constexpr std::uint32_t PROTOCOL_MAGIC = 0x504D5646; // "FVMP" read as little-endian
-    inline constexpr std::uint8_t PROTOCOL_VERSION = 5;
+    inline constexpr std::uint8_t PROTOCOL_VERSION = 6;
     inline constexpr std::size_t MAX_NAME_LENGTH = 32;
     inline constexpr std::size_t MAX_PLUGIN_LENGTH = 255;
-    inline constexpr std::size_t MAX_ACTOR_STATES = 32; // per packet: about 1.2 KB, under one UDP datagram
+    inline constexpr std::size_t MAX_ACTOR_STATES = 32; // per packet: about 1.3 KB, under one UDP datagram
+    inline constexpr std::size_t MAX_GEAR_ITEMS = 40;
 
     enum class PacketType : std::uint8_t
     {
@@ -39,6 +40,8 @@ namespace fo4vrmp::net
         BuildPlaced = 13, // reliable: the sender built something at a workshop
         BuildMoved = 14, // reliable: the sender moved something at a workshop
         BuildRemoved = 15, // reliable: the sender scrapped or stored something at a workshop
+        PlayerGear = 16, // reliable, on a change: what the sender's player wears and holds
+        PlayerFired = 17, // reliable: the sender's player fired their weapon
     };
 
     struct Hello
@@ -151,12 +154,17 @@ namespace fo4vrmp::net
     struct ActorState
     {
         static constexpr std::uint8_t WEAPON_DRAWN = 1;
+        // speed and direction are the actor's animation graph's own ("Speed", "Direction"), not worked out from its moves
+        static constexpr std::uint8_t GRAPH_MOTION = 2;
+        // it is firing its gun
+        static constexpr std::uint8_t FIRING = 4;
 
         FormRef ref;
         Vec3 pos; // its feet
         float heading = 0.0f; // the game's angle.z, in radians
         float speed = 0.0f; // how fast it moves over the ground, in game units a second
         std::uint8_t flags = 0;
+        float direction = 0.0f; // which way it moves against where it faces, as its animation graph has it
 
         friend bool operator==(const ActorState&, const ActorState&) = default;
     };
@@ -226,8 +234,25 @@ namespace fo4vrmp::net
         friend bool operator==(const BuildRemoved&, const BuildRemoved&) = default;
     };
 
+    // What the sender's player has equipped (armor, clothes, the weapon), up to MAX_GEAR_ITEMS, and whether the weapon is out
+    struct PlayerGear
+    {
+        std::vector<FormRef> items;
+        bool weaponDrawn = false;
+
+        friend bool operator==(const PlayerGear&, const PlayerGear&) = default;
+    };
+
+    // The sender's player fired `shots` rounds since the last one
+    struct PlayerFired
+    {
+        std::uint8_t shots = 1;
+
+        friend bool operator==(const PlayerFired&, const PlayerFired&) = default;
+    };
+
     using Packet = std::variant<Hello, PoseFrame, Bye, ActorDamage, ActorKilled, RefPickedUp, ContainerItems, RefActivated, RefUnlocked, ActorStates, ActorSpawned, PlayerDamage,
-        BuildPlaced, BuildMoved, BuildRemoved>;
+        BuildPlaced, BuildMoved, BuildRemoved, PlayerGear, PlayerFired>;
 
     std::vector<std::uint8_t> encode(const Packet& packet);
 

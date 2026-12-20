@@ -238,9 +238,9 @@ TEST_CASE("Protocol: damaged world packets are dropped")
     REQUIRE_FALSE(decodeBytes(encode(ContainerItems{ ref, { "", 1 }, 2 })));
 }
 
-TEST_CASE("Protocol: version 5 replaces actor positions with actor states, and adds spawns and player damage")
+TEST_CASE("Protocol: version 6 adds actor direction, player gear and shots to version 5's actor states, spawns and player damage")
 {
-    REQUIRE(PROTOCOL_VERSION == 5);
+    REQUIRE(PROTOCOL_VERSION == 6);
 }
 
 namespace
@@ -263,10 +263,10 @@ TEST_CASE("Protocol: actor states survive encode and decode exactly")
     REQUIRE(std::get<ActorStates>(*decoded) == someStates());
 }
 
-TEST_CASE("Protocol: actor states are header, time, space, count, then per actor its ref, position, heading, speed, flags")
+TEST_CASE("Protocol: actor states are header, time, space, count, then per actor its ref, position, heading, speed, flags, direction")
 {
-    ActorStates states{ 1, 7, { { { "A", 1 }, { 0.0f, 0.0f, 0.0f }, 0.0f, 0.0f, 0 } } }; // ref 6 + 12 + 4 + 4 + 1 bytes
-    REQUIRE(encode(states).size() == 6 + 4 + 4 + 1 + 27);
+    ActorStates states{ 1, 7, { { { "A", 1 }, { 0.0f, 0.0f, 0.0f }, 0.0f, 0.0f, 0 } } }; // ref 6 + 12 + 4 + 4 + 1 + 4 bytes
+    REQUIRE(encode(states).size() == 6 + 4 + 4 + 1 + 27 + 4);
     REQUIRE(encode(states)[5] == static_cast<std::uint8_t>(PacketType::ActorStates));
     REQUIRE(encode(ActorStates{ 1, 7, {} }).size() == 6 + 4 + 4 + 1);
 }
@@ -364,4 +364,35 @@ TEST_CASE("Protocol: build packets survive encode and decode, and need finite pl
     auto cut = encode(moved);
     cut.pop_back();
     REQUIRE_FALSE(decodeBytes(cut));
+}
+
+TEST_CASE("Protocol: an actor state's direction survives encode and decode")
+{
+    ActorStates states{ 5, 0x3C, {} };
+    ActorState state{ { "Fallout4.esm", 0x1234 }, { 1.0f, 2.0f, 3.0f }, 0.5f, 150.0f, ActorState::WEAPON_DRAWN | ActorState::GRAPH_MOTION };
+    state.direction = 90.0f;
+    states.actors.push_back(state);
+    REQUIRE(std::get<ActorStates>(*decodeBytes(encode(states))) == states);
+
+    states.actors[0].direction = std::numeric_limits<float>::quiet_NaN();
+    REQUIRE_FALSE(decodeBytes(encode(states)));
+}
+
+TEST_CASE("Protocol: gear and shots survive encode and decode")
+{
+    const PlayerGear gear{ { { "Fallout4.esm", 0x1EED7 }, { "DLCCoast.esm", 0x0123 } }, true };
+    const auto bytes = encode(gear);
+    REQUIRE(bytes[5] == static_cast<std::uint8_t>(PacketType::PlayerGear));
+    REQUIRE(std::get<PlayerGear>(*decodeBytes(bytes)) == gear);
+    REQUIRE(std::get<PlayerGear>(*decodeBytes(encode(PlayerGear{}))) == PlayerGear{});
+
+    // more items than fit are cut
+    PlayerGear many;
+    for (std::uint32_t i = 0; i < MAX_GEAR_ITEMS + 5; ++i) {
+        many.items.push_back({ "Fallout4.esm", i });
+    }
+    REQUIRE(std::get<PlayerGear>(*decodeBytes(encode(many))).items.size() == MAX_GEAR_ITEMS);
+
+    REQUIRE(std::get<PlayerFired>(*decodeBytes(encode(PlayerFired{ 3 }))) == PlayerFired{ 3 });
+    REQUIRE_FALSE(decodeBytes(encode(PlayerFired{ 0 })));
 }

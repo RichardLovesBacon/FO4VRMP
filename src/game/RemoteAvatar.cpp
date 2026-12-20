@@ -1,5 +1,8 @@
 #include "RemoteAvatar.h"
 
+#include <cmath>
+#include <numbers>
+
 #include "core/game/PlayerNodes.h"
 #include "game/Convert.h"
 #include "game/GameActors.h"
@@ -61,6 +64,7 @@ namespace fo4vrmp
         }
 
         placeBody(actor, *pose);
+        driveWalk(actor, *pose);
         _bonePose = settings.driveBones ? pose : std::nullopt;
     }
 
@@ -158,6 +162,38 @@ namespace fo4vrmp
         return actor;
     }
 
+    /**
+     * Walks the character's legs as the other player moves: its speed over the ground, smoothed, and the way it moves
+     * against where it faces, in degrees (-180 to 180), given to its animation.
+     */
+    void RemoteAvatar::driveWalk(RE::Actor* actor, const net::PoseFrame& pose)
+    {
+        float direction = 0.0f;
+        if (_lastPose && pose.senderTimeMs > _lastPose->senderTimeMs) {
+            const float dt = static_cast<float>(pose.senderTimeMs - _lastPose->senderTimeMs) / 1000.0f;
+            const float dx = pose.body.pos.x - _lastPose->body.pos.x;
+            const float dy = pose.body.pos.y - _lastPose->body.pos.y;
+            const float speed = std::sqrt(dx * dx + dy * dy) / dt;
+            _speed += (speed - _speed) * 0.3f;
+            if (speed > 1.0f) {
+                // the game's heading is clockwise from north (+y); so is the way it moves
+                const float moveHeading = std::atan2(dx, dy);
+                float delta = moveHeading - net::headingFromQuat(pose.body.rot);
+                while (delta > std::numbers::pi_v<float>) {
+                    delta -= 2.0f * std::numbers::pi_v<float>;
+                }
+                while (delta < -std::numbers::pi_v<float>) {
+                    delta += 2.0f * std::numbers::pi_v<float>;
+                }
+                direction = delta * 180.0f / std::numbers::pi_v<float>;
+            }
+        }
+        if (!_lastPose || pose.senderTimeMs != _lastPose->senderTimeMs) {
+            _lastPose = pose;
+        }
+        actors::driveWalk(actor, _speed, direction, _moving);
+    }
+
     void RemoteAvatar::despawn()
     {
         if (const auto actor = getActor()) {
@@ -167,6 +203,9 @@ namespace fo4vrmp
         }
         _handle.reset();
         _bonePose.reset();
+        _lastPose.reset();
+        _moving = false;
+        _speed = 0.0f;
     }
 
     void RemoteAvatar::removeStrays(const Settings& settings)
@@ -193,6 +232,9 @@ namespace fo4vrmp
     {
         _handle.reset();
         _bonePose.reset();
+        _lastPose.reset();
+        _moving = false;
+        _speed = 0.0f;
     }
 
     void RemoteAvatar::placeBody(RE::Actor* actor, const net::PoseFrame& pose)

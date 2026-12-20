@@ -1,0 +1,221 @@
+#include "GearSync.h"
+
+#include "core/game/GameUtils.h"
+#include "core/game/PlayerNodes.h"
+#include "game/FormRefs.h"
+
+namespace fo4vrmp
+{
+    namespace
+    {
+        constexpr std::uint64_t GEAR_CHECK_MS = 300;
+
+        // Calls `visit` for each item in `ref`'s inventory with its count and whether some of it is equipped
+        template <class Visit>
+        void forEachItem(RE::TESObjectREFR* ref, Visit visit)
+        {
+            const auto list = ref ? ref->inventoryList : nullptr;
+            if (!list || !list->rwLock.try_lock_read()) {
+                return;
+            }
+            for (const auto& item : list->data) {
+                if (!item.object) {
+                    continue;
+                }
+                std::uint32_t count = 0;
+                bool equipped = false;
+                for (auto stack = item.stackData.get(); stack; stack = stack->nextStack.get()) {
+                    count += stack->GetCount();
+                    equipped = equipped || stack->IsEquipped();
+                }
+                visit(item.object, count, equipped);
+            }
+            list->rwLock.unlock_read();
+        }
+
+        net::PlayerGear readGear(RE::PlayerCharacter* player)
+        {
+            net::PlayerGear gear;
+            RE::TESObjectWEAP* weapon = nullptr;
+            forEachItem(player, [&](RE::TESBoundObject* object, std::uint32_t, const bool equipped) {
+                if (!equipped || gear.items.size() >= net::MAX_GEAR_ITEMS) {
+                    return;
+                }
+                if (object->GetFormType() == RE::ENUM_FORM_ID::kWEAP) {
+                    weapon = object->As<RE::TESObjectWEAP>();
+                    return;
+                }
+                if (object->GetFormType() != RE::ENUM_FORM_ID::kARMO) {
+                    return;
+                }
+                if (const auto ref = forms::refOf(object->GetFormID())) {
+                    gear.items.push_back(*ref);
+                }
+            });
+            // the weapon last, so it is equipped after the clothes
+            if (weapon) {
+                if (const auto ref = forms::refOf(weapon->GetFormID())) {
+                    gear.items.push_back(*ref);
+                }
+            }
+            gear.weaponDrawn = player->GetWeaponMagicDrawn();
+            return gear;
+        }
+
+        std::uint32_t countOf(RE::TESObjectREFR* ref, const RE::TESBoundObject* object)
+        {
+            std::uint32_t total = 0;
+            forEachItem(ref, [&](const RE::TESBoundObject* item, const std::uint32_t count, bool) {
+                if (item == object) {
+                    total += count;
+                }
+            });
+            return total;
+        }
+    }
+
+    // ---- local
+
+    void GearSync::updateLocal(net::Session& session, const std::uint64_t nowMs)
+    {
+        const auto player = game::getPlayer();
+        if (!player) {
+            return;
+        }
+
+        if (nowMs >= _nextGearCheckMs) {
+            _nextGearCheckMs = nowMs + GEAR_CHECK_MS;
+            const auto gear = readGear(player);
+            if (gear != _sentGear) {
+                logger::info("GearSync: your gear changed: {} items, weapon {}", gear.items.size(), gear.weaponDrawn ? "out" : "away");
+                session.sendPlayerGear(gear);
+                _sentGear = gear;
+            }
+        }
+
+        // a shot takes a round from the inventory at once (reloading doesn't): the ammo of the drawn weapon going
+        // down is a shot. Melee weapons and ones with no ammo aren't heard.
+        const auto weapon = player->GetWeaponMagicDrawn() ? game::getEquippedWeapon() : nullptr;
+        const auto ammo = weapon ? weapon->weaponData.ammo : nullptr;
+        if (!ammo) {
+            _ammoWeapon = nullptr;
+            _ammoCount.reset();
+            return;
+        }
+        const auto count = countOf(player, ammo);
+        if (weapon == _ammoWeapon && _ammoCount && count < *_ammoCount) {
+            const auto shots = std::min<std::uint32_t>(*_ammoCount - count, 255);
+            session.sendPlayerFired({ static_cast<std::uint8_t>(shots) });
+            _shotsSent += static_cast<int>(shots);
+        }
+        _ammoWeapon = weapon;
+        _ammoCount = count;
+    }
+
+    void GearSync::resend()
+    {
+        _sentGear.reset();
+        _nextGearCheckMs = 0;
+    }
+
+    // ---- remote
+
+    void GearSync::applyRemote(const net::PlayerGear& gear)
+    {
+        if (gear == _remoteGear) {
+            return;
+        }
+        logger::info("GearSync: the other player's gear changed: {} items, weapon {}", gear.items.size(), gear.weaponDrawn ? "out" : "away");
+        _remoteGear = gear;
+        _remoteGearChanged = true;
+    }
+
+    void GearSync::updateAvatar(RE::Actor* avatar, const std::uint64_t nowMs)
+    {
+        if (!avatar || !_remoteGear) {
+            return;
+        }
+
+        // a new stand-in starts in its base's outfit: stripped first
+        const bool fresh = avatar->GetFormID() != _dressedAvatar;
+        if (fresh || _remoteGearChanged) {
+            if (fresh) {
+                game::callPapyrusMethod(avatar, "UnequipAll");
+                _equipped.clear();
+                _dressedAvatar = avatar->GetFormID();
+            }
+            std::unordered_set<RE::TESFormID> wanted;
+            RE::TESObjectWEAP* weapon = nullptr;
+            int missing = 0;
+            for (const auto& item : _remoteGear->items) {
+                const auto form = forms::lookup(item);
+                if (!form || (form->GetFormType() != RE::ENUM_FORM_ID::kARMO && form->GetFormType() != RE::ENUM_FORM_ID::kWEAP)) {
+                    ++missing;
+                    continue;
+                }
+                wanted.insert(form->GetFormID());
+                if (form->GetFormType() == RE::ENUM_FORM_ID::kWEAP) {
+                    weapon = form->As<RE::TESObjectWEAP>();
+                }
+            }
+            for (const auto id : _equipped) {
+                if (!wanted.contains(id)) {
+                    game::callPapyrusMethod(avatar, "UnequipItem", RE::TESForm::GetFormByID(id), false, true);
+                }
+            }
+            for (const auto& item : _remoteGear->items) {
+                const auto form = forms::lookup(item);
+                if (form && wanted.contains(form->GetFormID()) && !_equipped.contains(form->GetFormID())) {
+                    // EquipItem gives the stand-in the item first if it hasn't one
+                    game::callPapyrusMethod(avatar, "EquipItem", form, true, true);
+                }
+            }
+            if (missing) {
+                logger::info("GearSync: {} of the other player's items aren't in this game", missing);
+            }
+            _equipped = std::move(wanted);
+            _remoteWeapon = weapon;
+            _remoteGearChanged = false;
+            _nextWeaponCheckMs = nowMs + 1000; // equipping takes a moment
+        }
+
+        // weapon out or away, as theirs is; asked again now and then, as equipping can put it away
+        if (nowMs >= _nextWeaponCheckMs) {
+            _nextWeaponCheckMs = nowMs + 1000;
+            if (avatar->GetWeaponMagicDrawn() != _remoteGear->weaponDrawn) {
+                avatar->DrawWeaponMagicHands(_remoteGear->weaponDrawn);
+            }
+        }
+
+        if (nowMs >= _nextSummaryMs) {
+            _nextSummaryMs = nowMs + 30000;
+            if (_shotsHeard || _shotsSent) {
+                logger::info("GearSync: {} of your shots sent and {} of the other player's heard in the last 30 s", _shotsSent, _shotsHeard);
+            }
+            _shotsHeard = 0;
+            _shotsSent = 0;
+        }
+    }
+
+    void GearSync::applyRemote(const net::PlayerFired& fired, RE::Actor* avatar)
+    {
+        const auto sound = _remoteWeapon ? _remoteWeapon->weaponData.attackSound : nullptr;
+        if (!avatar || !sound) {
+            return;
+        }
+        // an automatic's burst comes as one report: up to three shots are sounded
+        for (int i = 0; i < std::min<int>(fired.shots, 3); ++i) {
+            game::callPapyrusMethod(sound, "Play", static_cast<RE::TESObjectREFR*>(avatar));
+        }
+        _shotsHeard += fired.shots;
+    }
+
+    void GearSync::clearRemote()
+    {
+        _remoteGear.reset();
+        _remoteGearChanged = false;
+        _dressedAvatar = 0;
+        _equipped.clear();
+        _remoteWeapon = nullptr;
+    }
+}

@@ -120,6 +120,15 @@ TEST_CASE("Session: host and join link up, trade names and poses, and see the ot
     REQUIRE(*find<BuildMoved>(hostEvents) == moved);
     REQUIRE(*find<BuildRemoved>(hostEvents) == removed);
 
+    const PlayerGear gear{ { { "Fallout4.esm", 0x1EED7 } }, true };
+    host.sendPlayerGear(gear);
+    host.sendPlayerFired({ 2 });
+    REQUIRE(pumpUntil(host, join, hostEvents, joinEvents, [&] {
+        return find<PlayerFired>(joinEvents) != nullptr;
+    }));
+    REQUIRE(*find<PlayerGear>(joinEvents) == gear);
+    REQUIRE(*find<PlayerFired>(joinEvents) == PlayerFired{ 2 });
+
     join.stop();
     REQUIRE_FALSE(join.isRunning());
     REQUIRE(pumpUntil(host, join, hostEvents, joinEvents, [&] {

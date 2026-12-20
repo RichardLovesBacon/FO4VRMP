@@ -1,9 +1,11 @@
 #include "ActorSync.h"
 
 #include <cmath>
+#include <cstring>
 #include <format>
 
 #include "core/game/Console.h"
+#include "core/game/GameUtils.h"
 #include "core/game/PlayerNodes.h"
 #include "game/FormRefs.h"
 #include "game/GameActors.h"
@@ -15,6 +17,30 @@ namespace fo4vrmp
     {
         constexpr std::uint64_t STATES_INTERVAL_MS = 100;
         constexpr std::uint64_t SPAWN_RESEND_MS = 5000;
+        constexpr std::uint64_t SHOT_SOUND_MS = 300;
+
+        // Whether the actor is firing its gun: its gun state, which CommonLibF4's ActorState lays out for flat only
+        // in a build for both, read as Fallout4VR.exe has it (bits 15-18 of the word at 0x0C, by its setter's mask
+        // 0x78000), or bits 14-17 on flat
+        bool isFiring(const RE::Actor* actor)
+        {
+            std::uint32_t flags = 0;
+            std::memcpy(&flags, reinterpret_cast<const std::byte*>(static_cast<const RE::ActorState*>(actor)) + 0x0C, sizeof(flags));
+            const auto gunState = static_cast<RE::GUN_STATE>((flags >> (REL::Module::IsVR() ? 15 : 14)) & 0xF);
+            return gunState == RE::GUN_STATE::kFire || gunState == RE::GUN_STATE::kFireSighted;
+        }
+
+        const RE::BSFixedString& speedVariable()
+        {
+            static const RE::BSFixedString name{ "Speed" };
+            return name;
+        }
+
+        const RE::BSFixedString& directionVariable()
+        {
+            static const RE::BSFixedString name{ "Direction" };
+            return name;
+        }
 
         using forms::describe;
 
@@ -87,8 +113,29 @@ namespace fo4vrmp
             seen.y = location.y;
             seen.timeMs = nowMs;
 
-            const std::uint8_t flags = actor->GetWeaponMagicDrawn() ? net::ActorState::WEAPON_DRAWN : 0;
-            states.push_back({ *ref, { location.x, location.y, location.z }, actor->data.angle.z, seen.speed, flags });
+            std::uint8_t flags = actor->GetWeaponMagicDrawn() ? net::ActorState::WEAPON_DRAWN : 0;
+            if (isFiring(actor)) {
+                flags |= net::ActorState::FIRING;
+                ++_firingSent;
+            }
+            // the motion its animation runs on, as the game set it; else the one worked out from its moves
+            float speed = seen.speed;
+            float direction = 0.0f;
+            float graphSpeed = 0.0f;
+            float graphDirection = 0.0f;
+            if (actor->GetGraphVariableImplFloat(speedVariable(), graphSpeed) && std::isfinite(graphSpeed)) {
+                speed = graphSpeed;
+                flags |= net::ActorState::GRAPH_MOTION;
+                if (actor->GetGraphVariableImplFloat(directionVariable(), graphDirection) && std::isfinite(graphDirection)) {
+                    direction = graphDirection;
+                }
+                ++_graphMotionSent;
+            } else {
+                ++_computedMotionSent;
+            }
+            net::ActorState state{ *ref, { location.x, location.y, location.z }, actor->data.angle.z, speed, flags };
+            state.direction = direction;
+            states.push_back(state);
         });
 
         for (std::size_t first = 0; first < states.size(); first += net::MAX_ACTOR_STATES) {
@@ -96,6 +143,17 @@ namespace fo4vrmp
             const auto last = std::min(states.size(), first + net::MAX_ACTOR_STATES);
             packet.actors.assign(states.begin() + static_cast<std::ptrdiff_t>(first), states.begin() + static_cast<std::ptrdiff_t>(last));
             session.sendActorStates(packet);
+        }
+
+        if (nowMs >= _nextHostSummaryMs) {
+            _nextHostSummaryMs = nowMs + 30000;
+            if (_graphMotionSent || _computedMotionSent) {
+                logger::info("ActorSync: sent actor motion {} times from their animation's Speed, {} times worked out from their moves; {} of them firing",
+                    _graphMotionSent, _computedMotionSent, _firingSent);
+            }
+            _firingSent = 0;
+            _graphMotionSent = 0;
+            _computedMotionSent = 0;
         }
 
         std::erase_if(_seen, [&](const auto& entry) {
@@ -145,6 +203,8 @@ namespace fo4vrmp
             frame.body = { state.pos, net::quatFromHeading(state.heading) };
             puppet.poses.push(frame, nowMs);
             puppet.speed = state.speed;
+            puppet.direction = state.direction;
+            puppet.flags = state.flags;
             puppet.ref = state.ref;
         }
     }
@@ -194,7 +254,6 @@ namespace fo4vrmp
     void ActorSync::updateJoin(const std::uint64_t nowMs, const std::optional<std::uint32_t> spaceId, const RE::Actor* avatar)
     {
         auto& map = SpawnedActors::get();
-        static const RE::BSFixedString SPEED{ "Speed" };
 
         for (auto it = _puppets.begin(); it != _puppets.end();) {
             auto& puppet = it->second;
@@ -230,7 +289,30 @@ namespace fo4vrmp
             actor->data.location.z = pose->body.pos.z;
             actor->data.angle.z = net::headingFromQuat(pose->body.rot);
             actor->Update3DPosition(true);
-            actor->SetGraphVariableFloat(SPEED, puppet.speed);
+
+            // walking, not sliding: its animation is given the host's motion, and told when it starts and stops
+            const bool wasMoving = puppet.moving;
+            const bool taken = actors::driveWalk(actor, puppet.speed, puppet.direction, puppet.moving);
+            if (puppet.moving != wasMoving) {
+                ++(taken ? _moveEventsTaken : _moveEventsRefused);
+            }
+
+            const bool weaponOut = (puppet.flags & net::ActorState::WEAPON_DRAWN) != 0;
+            if (puppet.weaponOut != weaponOut && actor->GetWeaponMagicDrawn() != weaponOut) {
+                actor->DrawWeaponMagicHands(weaponOut);
+            }
+            puppet.weaponOut = weaponOut;
+
+            // its gunfire heard, at most every SHOT_SOUND_MS while the host's has it firing
+            if ((puppet.flags & net::ActorState::FIRING) != 0 && nowMs >= puppet.nextShotSoundMs) {
+                puppet.nextShotSoundMs = nowMs + SHOT_SOUND_MS;
+                const auto weapon = actor->GetCurrentWeapon(RE::BGSEquipIndex{ 0 }).object;
+                const auto weap = weapon ? weapon->As<RE::TESObjectWEAP>() : nullptr;
+                if (const auto sound = weap ? weap->weaponData.attackSound : nullptr) {
+                    game::callPapyrusMethod(sound, "Play", static_cast<RE::TESObjectREFR*>(actor));
+                    ++_shotSounds;
+                }
+            }
         }
 
         // the joining game's own spawned actors aren't in the host's game: hidden, as the host's are copied
@@ -255,8 +337,41 @@ namespace fo4vrmp
             _nextSummaryMs = nowMs + 30000;
             if (!_puppets.empty() || _copiesMade) {
                 logger::info("ActorSync: {} actors follow the host's game; {} copies of its spawned actors made in the last 30 s", _puppets.size(), _copiesMade);
+                logger::info("ActorSync: walk animations: {} start/stop events taken, {} refused; after the animation update their Speed was kept {} "
+                             "times, overwritten by the game {} times",
+                    _moveEventsTaken, _moveEventsRefused, _speedKept, _speedOverwritten);
+                logger::info("ActorSync: {} gunshots of the host's actors sounded", _shotSounds);
             }
+            _shotSounds = 0;
             _copiesMade = 0;
+            _moveEventsTaken = 0;
+            _moveEventsRefused = 0;
+            _speedKept = 0;
+            _speedOverwritten = 0;
+        }
+    }
+
+    void ActorSync::afterAnimation()
+    {
+        const auto& map = SpawnedActors::get();
+        for (const auto& [key, puppet] : _puppets) {
+            if (!puppet.restrained || !puppet.actor) {
+                continue;
+            }
+            const auto actor = map.lookup(puppet.ref);
+            if (!actor || actor->GetFormID() != puppet.actor || !actor->Get3D()) {
+                continue;
+            }
+            float speed = 0.0f;
+            if (actor->GetGraphVariableImplFloat(speedVariable(), speed)) {
+                if (std::abs(speed - puppet.speed) < 1.0f) {
+                    ++_speedKept;
+                } else {
+                    ++_speedOverwritten;
+                }
+            }
+            actor->SetGraphVariableFloat(speedVariable(), puppet.speed);
+            actor->SetGraphVariableFloat(directionVariable(), puppet.direction);
         }
     }
 

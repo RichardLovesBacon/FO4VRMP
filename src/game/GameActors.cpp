@@ -70,4 +70,23 @@ namespace fo4vrmp::actors
     {
         game::console::executeCommand(std::format("{:08X}.Enable", actor->GetFormID()));
     }
+
+    bool driveWalk(RE::Actor* actor, const float speed, const float direction, bool& moving)
+    {
+        static const RE::BSFixedString SPEED{ "Speed" };
+        static const RE::BSFixedString DIRECTION{ "Direction" };
+        static const RE::BSFixedString MOVE_START{ "moveStart" };
+        static const RE::BSFixedString MOVE_STOP{ "moveStop" };
+        // faster than this, in game units a second, it walks; slower, it stands
+        constexpr float MOVE_THRESHOLD = 15.0f;
+
+        actor->SetGraphVariableFloat(SPEED, speed);
+        actor->SetGraphVariableFloat(DIRECTION, direction);
+        const bool nowMoving = speed > MOVE_THRESHOLD;
+        if (nowMoving == moving) {
+            return true;
+        }
+        moving = nowMoving;
+        return actor->NotifyAnimationGraphImpl(nowMoving ? MOVE_START : MOVE_STOP);
+    }
 }

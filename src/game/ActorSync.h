@@ -34,6 +34,10 @@ namespace fo4vrmp
         // The joining game: moves the puppets. `avatar` is the host's character, which is left alone.
         void updateJoin(std::uint64_t nowMs, std::optional<std::uint32_t> spaceId, const RE::Actor* avatar);
 
+        // The joining game, after the frame's animation update: reads back whether the puppets' animation kept the
+        // motion given, for the log, and gives it again for the next frame's update
+        void afterAnimation();
+
         // What the host sends
         void applyRemote(const net::ActorStates& states, std::uint64_t nowMs);
         void applyRemote(const net::ActorSpawned& spawned, std::optional<std::uint32_t> spaceId);
@@ -47,9 +51,15 @@ namespace fo4vrmp
     private:
         struct Puppet
         {
-            net::PoseBuffer poses{ { .delayMs = 150, .staleMs = 2000, .capacity = 32 } };
+            net::PoseBuffer poses{ { .delayMs = 150, 
+                .staleMs = 5000, .capacity = 64 } };
             net::FormRef ref;
             float speed = 0.0f;
+            float direction = 0.0f;
+            std::uint8_t flags = 0;
+            bool moving = false; // told its animation it moves
+            std::optional<bool> weaponOut; // the weapon state last asked of it
+            std::uint64_t nextShotSoundMs = 0;
             bool restrained = false;
             RE::TESFormID actor = 0; // the actor it was restrained on
         };
@@ -78,6 +88,16 @@ namespace fo4vrmp
         std::unordered_set<RE::TESFormID> _hidden; // the joining game's own spawned actors, disabled
         std::uint64_t _nextHideMs = 0;
         int _copiesMade = 0;
+        // for the log: how the puppets' animations took the motion given
+        int _moveEventsTaken = 0;
+        int _moveEventsRefused = 0;
+        int _speedKept = 0;
+        int _speedOverwritten = 0;
+        int _graphMotionSent = 0;
+        int _computedMotionSent = 0;
+        int _firingSent = 0;
+        int _shotSounds = 0;
+        std::uint64_t _nextHostSummaryMs = 0;
         std::uint64_t _nextSummaryMs = 0;
     };
 }

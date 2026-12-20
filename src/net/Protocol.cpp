@@ -267,6 +267,7 @@ namespace fo4vrmp::net
                         w.f32(p.actors[i].heading);
                         w.f32(p.actors[i].speed);
                         w.u8(p.actors[i].flags);
+                        w.f32(p.actors[i].direction);
                     }
                 } else if constexpr (std::is_same_v<T, ActorSpawned>) {
                     writeHeader(w, PacketType::ActorSpawned);
@@ -291,6 +292,17 @@ namespace fo4vrmp::net
                 } else if constexpr (std::is_same_v<T, BuildRemoved>) {
                     writeHeader(w, PacketType::BuildRemoved);
                     writeFormRef(w, p.ref);
+                } else if constexpr (std::is_same_v<T, PlayerGear>) {
+                    writeHeader(w, PacketType::PlayerGear);
+                    w.u8(p.weaponDrawn ? 1 : 0);
+                    const std::size_t count = std::min(p.items.size(), MAX_GEAR_ITEMS);
+                    w.u8(static_cast<std::uint8_t>(count));
+                    for (std::size_t i = 0; i < count; ++i) {
+                        writeFormRef(w, p.items[i]);
+                    }
+                } else if constexpr (std::is_same_v<T, PlayerFired>) {
+                    writeHeader(w, PacketType::PlayerFired);
+                    w.u8(p.shots);
                 } else {
                     static_assert(std::is_same_v<T, Bye>);
                     writeHeader(w, PacketType::Bye);
@@ -399,7 +411,8 @@ namespace fo4vrmp::net
                 actor.heading = r.f32();
                 actor.speed = r.f32();
                 actor.flags = r.u8();
-                if (!isFinite(actor.pos) || !std::isfinite(actor.heading) || !std::isfinite(actor.speed)) {
+                actor.direction = r.f32();
+                if (!isFinite(actor.pos) || !std::isfinite(actor.heading) || !std::isfinite(actor.speed) || !std::isfinite(actor.direction)) {
                     return std::nullopt;
                 }
             }
@@ -455,6 +468,33 @@ namespace fo4vrmp::net
         }
         case PacketType::BuildRemoved:
             return decodeRefOnly<BuildRemoved>(r);
+        case PacketType::PlayerGear: {
+            PlayerGear x;
+            const std::uint8_t drawn = r.u8();
+            const std::size_t count = r.u8();
+            if (!r.ok() || drawn > 1 || count > MAX_GEAR_ITEMS) {
+                return std::nullopt;
+            }
+            x.weaponDrawn = drawn == 1;
+            x.items.resize(count);
+            for (auto& item : x.items) {
+                if (!readFormRef(r, item)) {
+                    return std::nullopt;
+                }
+            }
+            if (!r.ok() || r.remaining() != 0) {
+                return std::nullopt;
+            }
+            return x;
+        }
+        case PacketType::PlayerFired: {
+            PlayerFired x;
+            x.shots = r.u8();
+            if (!r.ok() || r.remaining() != 0 || x.shots == 0) {
+                return std::nullopt;
+            }
+            return x;
+        }
         case PacketType::Bye:
             if (r.remaining() != 0) {
                 return std::nullopt;

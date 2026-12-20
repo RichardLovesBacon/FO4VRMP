@@ -18,6 +18,7 @@ Built on the [FO4 Common Framework](https://github.com/ArthurHub/FO4-CommonFrame
 - Their character shows only while you're in the same interior cell or the same worldspace
 - Shared enemy damage and deaths: an enemy you hurt or kill is hurt or killed in the other player's game too
 - Shared characters: the joining game's NPCs and enemies walk where the host's are, including ones the host's game spawned
+- Gear: each player's stand-in wears and holds what they do, draws its weapon with them, and sounds their gunshots
 - Shared settlement building: what either player builds, moves or scraps at a workshop changes in both games
 - Characters kept where the host has them: one that drifts more than about 2 m in the joining player's game is moved
   back to the host's place

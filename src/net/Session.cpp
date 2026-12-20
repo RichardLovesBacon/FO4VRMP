@@ -257,6 +257,16 @@ namespace fo4vrmp::net
         sendReliable(removed);
     }
 
+    void Session::sendPlayerGear(const PlayerGear& gear)
+    {
+        sendReliable(gear);
+    }
+
+    void Session::sendPlayerFired(const PlayerFired& fired)
+    {
+        sendReliable(fired);
+    }
+
     void Session::sendActorDamage(const ActorDamage& damage)
     {
         sendReliable(damage);

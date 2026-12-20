@@ -135,10 +135,17 @@ joining game spawned itself are hidden, so you both meet the same group. A copy 
 armed differently, as each game rolls its own. Enemies attack the host's stand-in for the joining player, and the
 health it loses is taken from the joining player in their own game: the stand-in itself never dies.
 
-**You should see:** a settler or a raider walking in the same place for both of you. When the joining player is shot
+Their animation follows the host's too: the joining game gives each one the walking speed and direction the host's
+game has, draws or holsters its weapon when the host's does, and plays its gunshot sound when the host's fires.
+
+**You should see:** a settler or a raider walking (legs moving, not sliding) in the same place for both of you,
+weapons out in a fight, and gunfire heard from them in the joining game. When the joining player is shot
 in the host's game, they lose health in theirs (the console flashes `DamageActorValue`). The joining player's log has
 `ActorSync:` lines: every 30 seconds how many actors "follow the host's game", "copied the host's ...", and "hid N
-actors this game spawned".
+actors this game spawned". It also reports how the walk animations took ("start/stop events taken ... refused" and
+whether "their Speed was kept ... overwritten by the game") and "gunshots of the host's actors sounded"; the host's
+log says how often it read their motion "from their animation's Speed" and how many were "firing". Those lines tell
+me what to change if they still slide.
 
 The stand-in for the other player is removed when the link drops, and it stays put through a pause (a load screen)
 rather than being placed again. Copies left by an earlier version, or kept in a save made while linked, are removed
@@ -161,6 +168,17 @@ as the game sends any: if those lines are missing, the mod doesn't hear the game
 
 The log shows `WorldSync:` lines for each, on both sides ("picked up", "took", "used door", "unlocked", and "by the
 other player" on the receiving side). With fakepeer, the host sees fakepeer print each one.
+
+### Step 6b: what you wear and carry
+
+Each player's stand-in in the other game now wears the same armor and clothes and holds the same weapon (the base
+item: weapon mods and legendary effects aren't carried), draws it when you draw yours, and sounds your gunshots. Its
+legs walk as you move. Your own face and body shape aren't carried yet: it still looks like the other game's player.
+
+**You should see:** the other player's character dressed as they are; change an outfit or a weapon and it follows
+within a second or two. Draw your weapon, fire a few rounds: they hear the shots from your character. The log has
+`GearSync:` lines ("your gear changed", "the other player's gear changed", and every 30 seconds the shots sent and
+heard).
 
 ### Step 7: shared building
 

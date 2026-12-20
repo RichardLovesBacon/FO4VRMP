@@ -108,6 +108,9 @@ namespace fo4vrmp
     {
         if (game::isPlayerLoaded()) {
             _avatar.applyBones();
+            if (_link.mode == Mode::Join && g_config.shareEnemies && _session.isConnected()) {
+                _actors.afterAnimation();
+            }
         }
     }
 
@@ -131,6 +134,8 @@ namespace fo4vrmp
         _nextStraySweepMs = 0;
         _world.clear();
         _building.clearQueue();
+        _gear.clearRemote();
+        _gear.resend();
         _localSpaceId.reset();
     }
 
@@ -158,6 +163,9 @@ namespace fo4vrmp
         const auto local = readLocalPose();
         _localSpaceId = local ? std::optional(local->spaceId) : std::nullopt;
         sendLocalPose(local, now);
+        if (_session.isConnected()) {
+            _gear.updateLocal(_session, now);
+        }
         if (g_config.shareEnemies && _session.isConnected()) {
             _enemies.update(_session, now, _avatar.getActor());
             if (_link.mode == Mode::Host) {
@@ -227,6 +235,7 @@ namespace fo4vrmp
         }
 
         _avatar.update(local ? remote : std::nullopt, settings);
+        _gear.updateAvatar(_avatar.getActor(), now);
     }
 
     // The link is gone: the other player's character and the actors it drove go
@@ -235,6 +244,8 @@ namespace fo4vrmp
         _avatar.despawn();
         _lastRemote.reset();
         _remotePoses.clear();
+        _gear.clearRemote();
+        _gear.resend();
         if (game::isPlayerLoaded()) {
             _actors.release();
         } else {
@@ -364,6 +375,12 @@ namespace fo4vrmp
             } else if (const auto* hurt = std::get_if<net::PlayerDamage>(&event)) {
                 if (g_config.shareEnemies && game::isPlayerLoaded() && _link.mode == Mode::Join) {
                     ActorSync::applyRemote(*hurt);
+                }
+            } else if (const auto* gear = std::get_if<net::PlayerGear>(&event)) {
+                _gear.applyRemote(*gear);
+            } else if (const auto* fired = std::get_if<net::PlayerFired>(&event)) {
+                if (game::isPlayerLoaded()) {
+                    _gear.applyRemote(*fired, _avatar.getActor());
                 }
             } else if (const auto* built = std::get_if<net::BuildPlaced>(&event)) {
                 if (g_config.shareBuilding && game::isPlayerLoaded()) {

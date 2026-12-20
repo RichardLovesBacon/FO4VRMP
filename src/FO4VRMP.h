@@ -6,6 +6,7 @@
 #include "game/ActorSync.h"
 #include "game/BuildSync.h"
 #include "game/EnemySync.h"
+#include "game/GearSync.h"
 #include "game/RemoteAvatar.h"
 #include "game/WorldSync.h"
 #include "net/PoseBuffer.h"
@@ -61,6 +62,7 @@ namespace fo4vrmp
         ActorSync _actors;
         WorldSync _world;
         BuildSync _building;
+        GearSync _gear;
 
         LinkSettings _link;
         std::string _peerName;

@@ -47,6 +47,7 @@ namespace fo4vrmp
     private:
         RE::Actor* spawn(const net::PoseFrame& pose, const Settings& settings);
         static void placeBody(RE::Actor* actor, const net::PoseFrame& pose);
+        void driveWalk(RE::Actor* actor, const net::PoseFrame& pose);
         static void driveHead(RE::NiAVObject* root, const net::PoseFrame& pose);
         static void driveArm(RE::NiAVObject* root, const net::PoseFrame& pose, bool right);
         bool refreshBoneTree(RE::NiAVObject* root, const RE::NiAVObject* someBone);
@@ -58,5 +59,9 @@ namespace fo4vrmp
         std::optional<net::PoseFrame> _bonePose;
         // whether the NPC's bone tree was found, logged once a placement
         std::optional<bool> _boneTreeFound;
+        // its motion, worked out from the poses, for its walk animation
+        std::optional<net::PoseFrame> _lastPose;
+        float _speed = 0.0f;
+        bool _moving = false;
     };
 }

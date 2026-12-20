@@ -58,7 +58,8 @@ namespace fo4vrmp::net
         // the world (RefPickedUp, ContainerItems, RefActivated, RefUnlocked), and from the host, its actors (ActorStates,
         // ActorSpawned) and the hurt our character there took (PlayerDamage)
         using Event = std::variant<Connected, Disconnected, PoseReceived, VersionMismatch, ActorDamage, ActorKilled, RefPickedUp, ContainerItems, RefActivated, RefUnlocked,
-            ActorStates, ActorSpawned, PlayerDamage, BuildPlaced, BuildMoved, BuildRemoved>;
+            ActorStates, ActorSpawned, PlayerDamage, BuildPlaced, BuildMoved, BuildRemoved,
+            PlayerGear, PlayerFired>;
 
         Session();
         ~Session();
@@ -95,6 +96,9 @@ namespace fo4vrmp::net
         void sendBuild(const BuildPlaced& placed);
         void sendBuild(const BuildMoved& moved);
         void sendBuild(const BuildRemoved& removed);
+        // What this player wears and holds, and their shots
+        void sendPlayerGear(const PlayerGear& gear);
+        void sendPlayerFired(const PlayerFired& fired);
 
         bool isRunning() const;
         // A link is up and the other player has said hello
