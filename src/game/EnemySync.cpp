@@ -81,9 +81,13 @@ namespace fo4vrmp
         if (nowMs >= _nextSummaryMs) {
             _nextSummaryMs = nowMs + 30000;
             if (_sent || _applied || unshared) {
-                logger::info("EnemySync: {} reports sent and {} applied in the last 30 s; {} actors tracked; {} living actors near you were spawned by "
-                             "this game and aren't shared",
-                    _sent, _applied, _health.size(), unshared);
+                logger::info(
+                    "EnemySync: {} reports sent and {} applied in the last 30 s; {} actors tracked; {} living actors near you were spawned by "
+                    "this game and aren't shared",
+                    _sent,
+                    _applied,
+                    _health.size(),
+                    unshared);
             }
             _sent = 0;
             _applied = 0;
