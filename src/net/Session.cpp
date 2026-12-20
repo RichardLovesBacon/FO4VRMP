@@ -10,6 +10,7 @@ namespace fo4vrmp::net
         constexpr std::uint8_t RELIABLE_CHANNEL = 0; // Hello, Bye, what happened to actors
         constexpr std::uint8_t POSE_CHANNEL = 1; // poses: unreliable and sequenced, so a late one is dropped
         constexpr std::size_t CHANNEL_COUNT = 2;
+        constexpr std::uint32_t PEER_TIMEOUT_MS = 60000;
         constexpr auto RECONNECT_INTERVAL = std::chrono::seconds(3);
 
         // enet_initialize is process-wide: count the sessions using it
@@ -184,7 +185,9 @@ namespace fo4vrmp::net
                     break;
                 }
                 _impl->peer = event.peer;
-                enet_peer_timeout(event.peer, 0, 3000, 5000);
+                // the game doesn't run the mod during a loading screen, so the link goes unserviced for as long as one
+                // lasts: a peer is dropped only after PEER_TIMEOUT_MS of silence. A player who quits says Bye.
+                enet_peer_timeout(event.peer, 0, PEER_TIMEOUT_MS, PEER_TIMEOUT_MS);
                 send(event.peer, RELIABLE_CHANNEL, Hello{ PROTOCOL_VERSION, _impl->config.name }, ENET_PACKET_FLAG_RELIABLE);
                 break;
             case ENET_EVENT_TYPE_RECEIVE:

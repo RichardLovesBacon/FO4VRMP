@@ -44,6 +44,7 @@ namespace fo4vrmp
         if (handles.size() > MAX_HIGH_ACTORS) {
             return;
         }
+        int unshared = 0;
         for (const auto& handle : handles) {
             const auto actorPtr = handle.get();
             const auto actor = actorPtr.get();
@@ -52,6 +53,10 @@ namespace fo4vrmp
             }
             const auto ref = refOf(actor);
             if (!ref) {
+                // spawned by this game as it ran: the other game has its own, or none
+                if (!actor->IsDead(false)) {
+                    ++unshared;
+                }
                 continue;
             }
 
@@ -75,8 +80,10 @@ namespace fo4vrmp
         }
         if (nowMs >= _nextSummaryMs) {
             _nextSummaryMs = nowMs + 30000;
-            if (_sent || _applied) {
-                logger::info("EnemySync: {} reports sent and {} applied in the last 30 s; {} actors tracked", _sent, _applied, _health.size());
+            if (_sent || _applied || unshared) {
+                logger::info("EnemySync: {} reports sent and {} applied in the last 30 s; {} actors tracked; {} living actors near you were spawned by "
+                             "this game and aren't shared",
+                    _sent, _applied, _health.size(), unshared);
             }
             _sent = 0;
             _applied = 0;

@@ -74,12 +74,22 @@ TEST_CASE("SharedHealth: a death is reported once, with the damage that caused i
     REQUIRE(health.observe(1, -20.0f, true, 48).empty()); // damage to a body isn't news
 }
 
-TEST_CASE("SharedHealth: a death the other player reported is not sent back")
+TEST_CASE("SharedHealth: a death the other player reported is not sent back, nor the health it took")
 {
     SharedHealth health;
     health.observe(1, 40.0f, false, 0);
     health.applyingRemoteKill(1);
-    REQUIRE(health.observe(1, 0.0f, true, 16) == Reports{ Damage{ 1, 40.0f } });
+    REQUIRE(health.observe(1, 0.0f, true, 16).empty());
+}
+
+TEST_CASE("SharedHealth: a kill the other player reported that takes a few frames to happen is not sent back")
+{
+    SharedHealth health;
+    health.observe(1, 40.0f, false, 0);
+    health.applyingRemoteKill(1);
+    REQUIRE(health.observe(1, 40.0f, false, 16).empty()); // the console hasn't run the kill yet
+    REQUIRE(health.observe(1, 40.0f, false, 32).empty());
+    REQUIRE(health.observe(1, 0.0f, true, 48).empty());
 }
 
 TEST_CASE("SharedHealth: an actor first seen dead reports nothing")

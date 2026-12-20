@@ -23,7 +23,9 @@ namespace fo4vrmp::net
 
         const float drop = actor.lastHealth - health;
         actor.lastHealth = health;
-        if (drop > 0.0f && !actor.dead) {
+        // the health a kill from the other player takes is theirs too
+        const bool remoteDeath = dead && !actor.dead && actor.remoteKill;
+        if (drop > 0.0f && !actor.dead && !remoteDeath) {
             const float absorbed = std::min(drop, actor.pending);
             actor.pending -= absorbed;
             actor.unsent += drop - absorbed;
@@ -40,8 +42,9 @@ namespace fo4vrmp::net
             actor.unsent = 0.0f;
             actor.pending = 0.0f;
         }
-        if (!dead) {
-            // alive again, as after a resurrect or a reload: a later death is its own
+        if (!dead && actor.dead) {
+            // alive again, as after a resurrect: a later death is its own. (Alive and not yet dead, a kill the other
+            // player reported is still on its way: the console runs it a frame or so later.)
             actor.remoteKill = false;
         }
         actor.dead = dead;
