@@ -95,12 +95,17 @@ TEST_CASE("Session: host and join link up, trade names and poses, and see the ot
     REQUIRE(*find<RefActivated>(hostEvents) == door);
     REQUIRE(*find<RefUnlocked>(hostEvents) == unlocked);
 
-    ActorPositions positions{ 0x3C, { { { "Fallout4.esm", 0x66 }, { 1.0f, 2.0f, 3.0f }, 0.25f } } };
-    host.sendActorPositions(positions);
+    const ActorStates states{ 99, 0x3C, { { { "Fallout4.esm", 0x66 }, { 1.0f, 2.0f, 3.0f }, 0.25f, 120.0f, ActorState::WEAPON_DRAWN } } };
+    const ActorSpawned spawned{ 0xFF000123, { "Fallout4.esm", 0x77 }, { 4.0f, 5.0f, 6.0f }, 1.0f };
+    host.sendActorStates(states);
+    host.sendActorSpawned(spawned);
+    host.sendPlayerDamage({ 7.5f });
     REQUIRE(pumpUntil(host, join, hostEvents, joinEvents, [&] {
-        return find<ActorPositions>(joinEvents) != nullptr;
+        return find<ActorStates>(joinEvents) != nullptr && find<PlayerDamage>(joinEvents) != nullptr;
     }));
-    REQUIRE(*find<ActorPositions>(joinEvents) == positions);
+    REQUIRE(*find<ActorStates>(joinEvents) == states);
+    REQUIRE(*find<ActorSpawned>(joinEvents) == spawned);
+    REQUIRE(*find<PlayerDamage>(joinEvents) == PlayerDamage{ 7.5f });
 
     join.stop();
     REQUIRE_FALSE(join.isRunning());

@@ -2,6 +2,7 @@
 
 #include "Config.h"
 #include "core/ModBase.h"
+#include "game/ActorSync.h"
 #include "game/EnemySync.h"
 #include "game/RemoteAvatar.h"
 #include "game/WorldSync.h"
@@ -44,12 +45,16 @@ namespace fo4vrmp
         void applyConfig();
         void handleNetworkEvents(std::uint64_t nowMs);
         void applyWorldEvent(const net::Session::Event& event, std::uint64_t nowMs);
+        void updateAvatar(const std::optional<net::PoseFrame>& local, std::uint64_t nowMs);
+        void dropLinkedWorld();
+        RemoteAvatar::Settings avatarSettings() const;
         void sendLocalPose(const std::optional<net::PoseFrame>& local, std::uint64_t nowMs);
 
         net::Session _session;
         net::PoseBuffer _remotePoses;
         RemoteAvatar _avatar;
         EnemySync _enemies;
+        ActorSync _actors;
         WorldSync _world;
 
         LinkSettings _link;
@@ -57,6 +62,9 @@ namespace fo4vrmp
         std::uint32_t _sendSeq = 0;
         std::uint64_t _nextSendMs = 0;
         std::uint64_t _lastSpaceWarningMs = 0;
+        std::uint64_t _nextStraySweepMs = 0;
+        // the other player's last pose, which their character keeps through a pause in the link (a load screen)
+        std::optional<net::PoseFrame> _lastRemote;
         // the player's place (PoseFrame::spaceId) as of the last frame, for what the network brings before this frame's
         std::optional<std::uint32_t> _localSpaceId;
         bool _lateHookInstalled = false;

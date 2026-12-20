@@ -2,6 +2,7 @@
 
 #include "core/game/PlayerNodes.h"
 #include "game/Convert.h"
+#include "game/GameActors.h"
 #include "net/ArmIK.h"
 
 namespace fo4vrmp
@@ -161,11 +162,31 @@ namespace fo4vrmp
     {
         if (const auto actor = getActor()) {
             logger::info("RemoteAvatar: removing {:08X}", actor->GetFormID());
-            actor->Disable();
-            actor->MarkAsDeleted();
+            actor->SetRestrained(false);
+            actors::remove(actor);
         }
         _handle.reset();
         _bonePose.reset();
+    }
+
+    void RemoteAvatar::removeStrays(const Settings& settings)
+    {
+        const auto dataHandler = RE::TESDataHandler::GetSingleton();
+        const auto base = dataHandler ? dataHandler->LookupForm<RE::TESNPC>(settings.baseFormId, settings.basePlugin) : nullptr;
+        if (!base) {
+            return;
+        }
+        int removed = 0;
+        actors::forEachNearby(getActor(), [&](RE::Actor* actor) {
+            if ((actor->GetFormID() >> 24) != 0xFF || actor->GetObjectReference() != base || actor->IsDisabled()) {
+                return;
+            }
+            actors::remove(actor);
+            ++removed;
+        });
+        if (removed) {
+            logger::info("RemoteAvatar: removed {} stray copies of the other player's character", removed);
+        }
     }
 
     void RemoteAvatar::forget()

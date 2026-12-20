@@ -1,0 +1,82 @@
+#pragma once
+
+#include <optional>
+#include <string>
+#include <unordered_map>
+#include <unordered_set>
+#include <vector>
+
+#include "net/PoseBuffer.h"
+#include "net/Session.h"
+
+namespace fo4vrmp
+{
+    /**
+     * Makes the host's game the one that runs the actors around the two players.
+     *
+     * The host sends the state of every actor near it ten times a second (where it is, which way it faces, how fast it
+     * moves), and each actor its game spawned as it ran, for the joining game to copy. Its game's enemies fight the
+     * joining player's character there; the health that character loses is sent to the joining player, and given back
+     * to the character so it never dies.
+     *
+     * The joining game turns those actors into puppets: AI off (restrained), placed every frame where the host has
+     * them, smoothed over a short delay as the other player's body is. It copies the host's spawned actors and hides
+     * the ones it spawned itself, which the host doesn't have. Damage and deaths are EnemySync's, as for any actor.
+     * Game thread only.
+     */
+    class ActorSync
+    {
+    public:
+        // The host: sends its actors. `avatar` is the joining player's character, which isn't sent and whose
+        // health is the joining player's.
+        void updateHost(net::Session& session, std::uint64_t nowMs, std::uint32_t spaceId, RE::Actor* avatar);
+
+        // The joining game: moves the puppets. `avatar` is the host's character, which is left alone.
+        void updateJoin(std::uint64_t nowMs, std::optional<std::uint32_t> spaceId, const RE::Actor* avatar);
+
+        // What the host sends
+        void applyRemote(const net::ActorStates& states, std::uint64_t nowMs);
+        void applyRemote(const net::ActorSpawned& spawned, std::optional<std::uint32_t> spaceId);
+        static void applyRemote(const net::PlayerDamage& damage);
+
+        // Let every puppet go and remove the copies, as when the link drops
+        void release();
+        // Forget everything without touching the world, as after a load: its actors are gone
+        void forget();
+
+    private:
+        struct Puppet
+        {
+            net::PoseBuffer poses{ { .delayMs = 150, .staleMs = 2000, .capacity = 32 } };
+            net::FormRef ref;
+            float speed = 0.0f;
+            bool restrained = false;
+            RE::TESFormID actor = 0; // the actor it was restrained on
+        };
+
+        void releasePuppet(Puppet& puppet);
+        RE::Actor* spawnCopy(const net::ActorSpawned& spawned);
+        static std::optional<net::FormRef> spawnBaseOf(RE::Actor* actor);
+
+        // host
+        struct Seen
+        {
+            float x = 0.0f;
+            float y = 0.0f;
+            std::uint64_t timeMs = 0;
+            float speed = 0.0f;
+        };
+        std::unordered_map<RE::TESFormID, Seen> _seen;
+        std::unordered_map<RE::TESFormID, std::uint64_t> _spawnSentMs;
+        std::uint64_t _nextStatesMs = 0;
+        std::optional<float> _avatarHealth;
+        RE::TESFormID _avatarId = 0;
+
+        // joining game
+        std::unordered_map<std::string, Puppet> _puppets; // by forms::describe of the host's name
+        std::unordered_set<RE::TESFormID> _hidden; // the joining game's own spawned actors, disabled
+        std::uint64_t _nextHideMs = 0;
+        int _copiesMade = 0;
+        std::uint64_t _nextSummaryMs = 0;
+    };
+}

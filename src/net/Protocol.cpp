@@ -199,6 +199,11 @@ namespace fo4vrmp::net
             return x;
         }
 
+        bool isFinite(const Vec3& v)
+        {
+            return std::isfinite(v.x) && std::isfinite(v.y) && std::isfinite(v.z);
+        }
+
         bool isFinite(const Transform& t)
         {
             for (const float f : { t.pos.x, t.pos.y, t.pos.z, t.rot.x, t.rot.y, t.rot.z, t.rot.w }) {
@@ -250,16 +255,28 @@ namespace fo4vrmp::net
                 } else if constexpr (std::is_same_v<T, RefUnlocked>) {
                     writeHeader(w, PacketType::RefUnlocked);
                     writeFormRef(w, p.ref);
-                } else if constexpr (std::is_same_v<T, ActorPositions>) {
-                    writeHeader(w, PacketType::ActorPositions);
+                } else if constexpr (std::is_same_v<T, ActorStates>) {
+                    writeHeader(w, PacketType::ActorStates);
+                    w.u32(p.senderTimeMs);
                     w.u32(p.spaceId);
-                    const std::size_t count = std::min(p.actors.size(), MAX_ACTOR_POSITIONS);
+                    const std::size_t count = std::min(p.actors.size(), MAX_ACTOR_STATES);
                     w.u8(static_cast<std::uint8_t>(count));
                     for (std::size_t i = 0; i < count; ++i) {
                         writeFormRef(w, p.actors[i].ref);
                         w.vec3(p.actors[i].pos);
                         w.f32(p.actors[i].heading);
+                        w.f32(p.actors[i].speed);
+                        w.u8(p.actors[i].flags);
                     }
+                } else if constexpr (std::is_same_v<T, ActorSpawned>) {
+                    writeHeader(w, PacketType::ActorSpawned);
+                    w.u32(p.hostFormId);
+                    writeFormRef(w, p.base);
+                    w.vec3(p.pos);
+                    w.f32(p.heading);
+                } else if constexpr (std::is_same_v<T, PlayerDamage>) {
+                    writeHeader(w, PacketType::PlayerDamage);
+                    w.f32(p.amount);
                 } else {
                     static_assert(std::is_same_v<T, Bye>);
                     writeHeader(w, PacketType::Bye);
@@ -351,11 +368,12 @@ namespace fo4vrmp::net
             return decodeRefOnly<RefActivated>(r);
         case PacketType::RefUnlocked:
             return decodeRefOnly<RefUnlocked>(r);
-        case PacketType::ActorPositions: {
-            ActorPositions x;
+        case PacketType::ActorStates: {
+            ActorStates x;
+            x.senderTimeMs = r.u32();
             x.spaceId = r.u32();
             const std::size_t count = r.u8();
-            if (!r.ok() || count > MAX_ACTOR_POSITIONS) {
+            if (!r.ok() || count > MAX_ACTOR_STATES) {
                 return std::nullopt;
             }
             x.actors.resize(count);
@@ -365,11 +383,34 @@ namespace fo4vrmp::net
                 }
                 actor.pos = r.vec3();
                 actor.heading = r.f32();
-                if (!std::isfinite(actor.pos.x) || !std::isfinite(actor.pos.y) || !std::isfinite(actor.pos.z) || !std::isfinite(actor.heading)) {
+                actor.speed = r.f32();
+                actor.flags = r.u8();
+                if (!isFinite(actor.pos) || !std::isfinite(actor.heading) || !std::isfinite(actor.speed)) {
                     return std::nullopt;
                 }
             }
             if (!r.ok() || r.remaining() != 0) {
+                return std::nullopt;
+            }
+            return x;
+        }
+        case PacketType::ActorSpawned: {
+            ActorSpawned x;
+            x.hostFormId = r.u32();
+            if (!readFormRef(r, x.base)) {
+                return std::nullopt;
+            }
+            x.pos = r.vec3();
+            x.heading = r.f32();
+            if (!r.ok() || r.remaining() != 0 || !isFinite(x.pos) || !std::isfinite(x.heading)) {
+                return std::nullopt;
+            }
+            return x;
+        }
+        case PacketType::PlayerDamage: {
+            PlayerDamage x;
+            x.amount = r.f32();
+            if (!r.ok() || r.remaining() != 0 || !std::isfinite(x.amount) || x.amount <= 0.0f) {
                 return std::nullopt;
             }
             return x;

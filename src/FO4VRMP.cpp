@@ -8,6 +8,7 @@
 #include "core/game/GameUtils.h"
 #include "core/game/PlayerNodes.h"
 #include "game/LocalPose.h"
+#include "game/SpawnedActors.h"
 #include "net/FakePeerScript.h"
 
 // F4SE's entry points, which hand its calls to the mod: the framework sets up logging and the config, then calls onModLoaded
@@ -118,16 +119,20 @@ namespace fo4vrmp
     {
         // the character of the session before went with its world
         _avatar.forget();
+        _lastRemote.reset();
         _remotePoses.clear();
         _enemies.clear();
+        _actors.forget();
+        _nextStraySweepMs = 0;
         _world.clear();
         _localSpaceId.reset();
     }
 
     void FO4VRMP::onGameSessionUnloading()
     {
-        // while the old world is still there, so the character isn't left in it
+        // while the old world is still there, so the character and copies aren't left in it
         _avatar.despawn();
+        _actors.release();
     }
 
     void FO4VRMP::onFrameUpdate()
@@ -146,8 +151,14 @@ namespace fo4vrmp
         _localSpaceId = local ? std::optional(local->spaceId) : std::nullopt;
         sendLocalPose(local, now);
         if (g_config.shareEnemies && _session.isConnected()) {
-            const bool host = _link.mode == Mode::Host;
-            _enemies.update(_session, now, host ? _localSpaceId : std::nullopt);
+            _enemies.update(_session, now, _avatar.getActor());
+            if (_link.mode == Mode::Host) {
+                if (_localSpaceId) {
+                    _actors.updateHost(_session, now, *_localSpaceId, _avatar.getActor());
+                }
+            } else {
+                _actors.updateJoin(now, _localSpaceId, _avatar.getActor());
+            }
         }
         if (g_config.shareWorld && _session.isConnected()) {
             _world.update(_session, now);
@@ -163,7 +174,37 @@ namespace fo4vrmp
             _remotePoses.push(mirrored, now);
         }
 
+        updateAvatar(local, now);
+        if (!_lateHookInstalled) {
+            _avatar.applyBones();
+        }
+    }
+
+    RemoteAvatar::Settings FO4VRMP::avatarSettings() const
+    {
+        return { .basePlugin = g_config.avatarPlugin, .baseFormId = g_config.avatarFormId, .driveBones = g_config.driveBones };
+    }
+
+    /**
+     * Shows the other player's character where their last pose puts it. Through a pause in their poses while still
+     * linked (their load screen) it stays where it was; it goes when the link drops or they are elsewhere.
+     */
+    void FO4VRMP::updateAvatar(const std::optional<net::PoseFrame>& local, const std::uint64_t now)
+    {
+        const auto settings = avatarSettings();
+
+        // copies of the character left by an earlier link or a save made while linked
+        if (now >= _nextStraySweepMs) {
+            _nextStraySweepMs = now + 5000;
+            _avatar.removeStrays(settings);
+        }
+
         auto remote = _remotePoses.sample(now);
+        if (remote) {
+            _lastRemote = remote;
+        } else if (_link.mode != Mode::Mirror && _session.isConnected()) {
+            remote = _lastRemote;
+        }
         if (remote && local && remote->spaceId != local->spaceId) {
             if (now - _lastSpaceWarningMs > 30'000) {
                 _lastSpaceWarningMs = now;
@@ -172,9 +213,19 @@ namespace fo4vrmp
             remote.reset();
         }
 
-        _avatar.update(local ? remote : std::nullopt, { .basePlugin = g_config.avatarPlugin, .baseFormId = g_config.avatarFormId, .driveBones = g_config.driveBones });
-        if (!_lateHookInstalled) {
-            _avatar.applyBones();
+        _avatar.update(local ? remote : std::nullopt, settings);
+    }
+
+    // The link is gone: the other player's character and the actors it drove go
+    void FO4VRMP::dropLinkedWorld()
+    {
+        _avatar.despawn();
+        _lastRemote.reset();
+        _remotePoses.clear();
+        if (game::isPlayerLoaded()) {
+            _actors.release();
+        } else {
+            _actors.forget();
         }
     }
 
@@ -189,8 +240,9 @@ namespace fo4vrmp
         }
 
         _session.stop();
+        dropLinkedWorld();
         _remotePoses = net::PoseBuffer({ .delayMs = static_cast<std::uint32_t>(wanted.smoothingDelayMs) });
-        _avatar.despawn();
+        SpawnedActors::get().setHost(wanted.mode == Mode::Host);
         _peerName.clear();
         _link = wanted;
 
@@ -225,7 +277,7 @@ namespace fo4vrmp
         for (const auto& event : _session.poll()) {
             if (const auto* connected = std::get_if<net::Session::Connected>(&event)) {
                 _peerName = connected->name;
-                _remotePoses.clear();
+                dropLinkedWorld();
                 _enemies.clear();
                 _world.clear();
                 logger::info("Link: '{}' linked", _peerName);
@@ -234,7 +286,7 @@ namespace fo4vrmp
                 logger::info("Link: {}", disconnected->reason);
                 game::showNotification(std::format("FO4VR Multiplayer: {}", disconnected->reason));
                 _peerName.clear();
-                _remotePoses.clear();
+                dropLinkedWorld();
             } else if (const auto* mismatch = std::get_if<net::Session::VersionMismatch>(&event)) {
                 logger::error("Link: the other player's mod speaks protocol {} and this one {}", mismatch->theirVersion, net::PROTOCOL_VERSION);
                 game::showNotification("FO4VR Multiplayer: the other player has another version of the mod");
@@ -248,9 +300,17 @@ namespace fo4vrmp
                 if (g_config.shareEnemies && game::isPlayerLoaded()) {
                     _enemies.applyRemote(*killed);
                 }
-            } else if (const auto* positions = std::get_if<net::ActorPositions>(&event)) {
+            } else if (const auto* states = std::get_if<net::ActorStates>(&event)) {
                 if (g_config.shareEnemies && game::isPlayerLoaded() && _link.mode == Mode::Join) {
-                    _enemies.applyRemote(*positions, _localSpaceId, now);
+                    _actors.applyRemote(*states, now);
+                }
+            } else if (const auto* spawned = std::get_if<net::ActorSpawned>(&event)) {
+                if (g_config.shareEnemies && game::isPlayerLoaded() && _link.mode == Mode::Join) {
+                    _actors.applyRemote(*spawned, _localSpaceId);
+                }
+            } else if (const auto* hurt = std::get_if<net::PlayerDamage>(&event)) {
+                if (g_config.shareEnemies && game::isPlayerLoaded() && _link.mode == Mode::Join) {
+                    ActorSync::applyRemote(*hurt);
                 }
             } else if (g_config.shareWorld && game::isPlayerLoaded()) {
                 applyWorldEvent(event, now);

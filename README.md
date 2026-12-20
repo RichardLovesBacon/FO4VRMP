@@ -4,8 +4,8 @@
 
 **Early and barely tested in game.** Two players link over the network. Each sees the other as a
 character that walks where they walk, with its head turning with their headset and its arms reaching
-for their controllers. Damage and kills on enemies are shared, but each game still moves its own
-enemies. Items picked up, containers looted, doors opened and locks picked are shared too; quests
+for their controllers. The host's game runs the characters around you: in the joining game they
+follow it, damage and kills are shared both ways, and the host's enemies can hurt the joining player. Items picked up, containers looted, doors opened and locks picked are shared too; quests
 and the rest of the world stay each player's own. Use Discord or similar for voice.
 
 Built on the [FO4 Common Framework](https://github.com/ArthurHub/FO4-CommonFramework).
@@ -17,6 +17,7 @@ Built on the [FO4 Common Framework](https://github.com/ArthurHub/FO4-CommonFrame
 - Movement smoothed over a short delay, so late or lost packets don't make them jitter
 - Their character shows only while you're in the same interior cell or the same worldspace
 - Shared enemy damage and deaths: an enemy you hurt or kill is hurt or killed in the other player's game too
+- Shared characters: the joining game's NPCs and enemies walk where the host's are, including ones the host's game spawned
 - Characters kept where the host has them: one that drifts more than about 2 m in the joining player's game is moved
   back to the host's place
 - Shared world changes: items picked up, items taken from or put in containers, doors, harvested plants and picked locks

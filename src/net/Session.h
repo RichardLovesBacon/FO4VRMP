@@ -55,10 +55,10 @@ namespace fo4vrmp::net
         };
 
         // The other player's game reports what happened to actors (ActorDamage, ActorKilled) and what its player did to
-        // the world (RefPickedUp, ContainerItems, RefActivated, RefUnlocked), and where the host's actors are
-        // (ActorPositions)
+        // the world (RefPickedUp, ContainerItems, RefActivated, RefUnlocked), and from the host, its actors (ActorStates,
+        // ActorSpawned) and the hurt our character there took (PlayerDamage)
         using Event =
-            std::variant<Connected, Disconnected, PoseReceived, VersionMismatch, ActorDamage, ActorKilled, RefPickedUp, ContainerItems, RefActivated, RefUnlocked, ActorPositions>;
+            std::variant<Connected, Disconnected, PoseReceived, VersionMismatch, ActorDamage, ActorKilled, RefPickedUp, ContainerItems, RefActivated, RefUnlocked, ActorStates, ActorSpawned, PlayerDamage>;
 
         Session();
         ~Session();
@@ -78,8 +78,8 @@ namespace fo4vrmp::net
         // Sends our pose, unreliably: a lost one is replaced by the next. Does nothing while not connected.
         void sendPose(const PoseFrame& frame);
 
-        // Sends where the actors around the host are, unreliably: a lost packet is replaced by the next
-        void sendActorPositions(const ActorPositions& positions);
+        // Sends the state of the actors around the host, unreliably: a lost packet is replaced by the next
+        void sendActorStates(const ActorStates& states);
 
         // Sends what happened to an actor or the world, reliably and in order: one of the packets an Event can carry,
         // from ActorDamage on. Does nothing while not connected.
@@ -89,6 +89,8 @@ namespace fo4vrmp::net
         void sendWorld(const ContainerItems& items);
         void sendWorld(const RefActivated& activated);
         void sendWorld(const RefUnlocked& unlocked);
+        void sendActorSpawned(const ActorSpawned& spawned);
+        void sendPlayerDamage(const PlayerDamage& damage);
 
         bool isRunning() const;
         // A link is up and the other player has said hello

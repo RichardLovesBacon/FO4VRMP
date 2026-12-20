@@ -8,6 +8,7 @@
 #include <optional>
 #include <span>
 #include <string>
+#include <string_view>
 #include <variant>
 #include <vector>
 
@@ -16,10 +17,10 @@
 namespace fo4vrmp::net
 {
     inline constexpr std::uint32_t PROTOCOL_MAGIC = 0x504D5646; // "FVMP" read as little-endian
-    inline constexpr std::uint8_t PROTOCOL_VERSION = 4;
+    inline constexpr std::uint8_t PROTOCOL_VERSION = 5;
     inline constexpr std::size_t MAX_NAME_LENGTH = 32;
     inline constexpr std::size_t MAX_PLUGIN_LENGTH = 255;
-    inline constexpr std::size_t MAX_ACTOR_POSITIONS = 32; // per packet: about 1 KB, under one UDP datagram
+    inline constexpr std::size_t MAX_ACTOR_STATES = 32; // per packet: about 1.2 KB, under one UDP datagram
 
     enum class PacketType : std::uint8_t
     {
@@ -32,7 +33,9 @@ namespace fo4vrmp::net
         ContainerItems = 7, // reliable: the sender's player took items from a container or put them in
         RefActivated = 8, // reliable: the sender's player opened or closed a door
         RefUnlocked = 9, // reliable: the sender's player unlocked a door or container
-        ActorPositions = 10, // unreliable, from the host a few times a second: where the actors around it are
+        ActorStates = 10, // unreliable, from the host 10 times a second: where the actors around it are and how they move
+        ActorSpawned = 11, // reliable, from the host: an actor its game made as it ran, for the other game to copy
+        PlayerDamage = 12, // reliable, from the host: the other player's character there was hurt
     };
 
     struct Hello
@@ -127,26 +130,64 @@ namespace fo4vrmp::net
         friend bool operator==(const RefUnlocked&, const RefUnlocked&) = default;
     };
 
-    // One actor's place in the sender's game
-    struct ActorPosition
+    // The plugin name of a FormRef that names an actor the host's game made as it ran (form IDs FFxxxxxx), which the
+    // other game doesn't have: its localId is the actor's whole form ID in the host's game. The other game keeps a copy.
+    inline constexpr std::string_view SPAWNED_ACTOR_PLUGIN = "*";
+
+    inline FormRef spawnedActorRef(std::uint32_t hostFormId)
     {
+        return { std::string(SPAWNED_ACTOR_PLUGIN), hostFormId };
+    }
+
+    inline bool isSpawnedActorRef(const FormRef& ref)
+    {
+        return ref.plugin == SPAWNED_ACTOR_PLUGIN;
+    }
+
+    // One actor in the host's game at one moment
+    struct ActorState
+    {
+        static constexpr std::uint8_t WEAPON_DRAWN = 1;
+
         FormRef ref;
         Vec3 pos; // its feet
         float heading = 0.0f; // the game's angle.z, in radians
+        float speed = 0.0f; // how fast it moves over the ground, in game units a second
+        std::uint8_t flags = 0;
 
-        friend bool operator==(const ActorPosition&, const ActorPosition&) = default;
+        friend bool operator==(const ActorState&, const ActorState&) = default;
     };
 
-    // Where the actors around the host are, in `spaceId` (as PoseFrame's), up to MAX_ACTOR_POSITIONS of them a packet
-    struct ActorPositions
+    // The actors around the host, in `spaceId` (as PoseFrame's), up to MAX_ACTOR_STATES of them a packet
+    struct ActorStates
     {
+        std::uint32_t senderTimeMs = 0; // the host's clock, as PoseFrame's
         std::uint32_t spaceId = 0;
-        std::vector<ActorPosition> actors;
+        std::vector<ActorState> actors;
 
-        friend bool operator==(const ActorPositions&, const ActorPositions&) = default;
+        friend bool operator==(const ActorStates&, const ActorStates&) = default;
     };
 
-    using Packet = std::variant<Hello, PoseFrame, Bye, ActorDamage, ActorKilled, RefPickedUp, ContainerItems, RefActivated, RefUnlocked, ActorPositions>;
+    // The host's game made actor `hostFormId` from `base` (an NPC, or the leveled list it came from) at `pos`
+    struct ActorSpawned
+    {
+        std::uint32_t hostFormId = 0;
+        FormRef base;
+        Vec3 pos;
+        float heading = 0.0f;
+
+        friend bool operator==(const ActorSpawned&, const ActorSpawned&) = default;
+    };
+
+    // The receiving player's character in the host's game lost `amount` health: it is theirs to lose
+    struct PlayerDamage
+    {
+        float amount = 0.0f;
+
+        friend bool operator==(const PlayerDamage&, const PlayerDamage&) = default;
+    };
+
+    using Packet = std::variant<Hello, PoseFrame, Bye, ActorDamage, ActorKilled, RefPickedUp, ContainerItems, RefActivated, RefUnlocked, ActorStates, ActorSpawned, PlayerDamage>;
 
     std::vector<std::uint8_t> encode(const Packet& packet);
 

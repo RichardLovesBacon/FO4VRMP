@@ -238,48 +238,53 @@ TEST_CASE("Protocol: damaged world packets are dropped")
     REQUIRE_FALSE(decodeBytes(encode(ContainerItems{ ref, { "", 1 }, 2 })));
 }
 
-TEST_CASE("Protocol: version 4 adds the actor positions")
+TEST_CASE("Protocol: version 5 replaces actor positions with actor states, and adds spawns and player damage")
 {
-    REQUIRE(PROTOCOL_VERSION == 4);
+    REQUIRE(PROTOCOL_VERSION == 5);
 }
 
-TEST_CASE("Protocol: actor positions survive encode and decode exactly")
+namespace
 {
-    ActorPositions positions;
-    positions.spaceId = 0x0000003C;
-    positions.actors.push_back({ { "Fallout4.esm", 0x0006D3A4 }, { -79474.5f, 90589.25f, 7839.0f }, 1.5f });
-    positions.actors.push_back({ { "DLCCoast.esm", 0x00000801 }, { 1.0f, 2.0f, 3.0f }, -3.0f });
-    const auto decoded = decodeBytes(encode(positions));
-    REQUIRE(decoded);
-    REQUIRE(std::get<ActorPositions>(*decoded) == positions);
-}
-
-TEST_CASE("Protocol: actor positions are header, space, count, then per actor its ref, position and heading")
-{
-    ActorPositions positions;
-    positions.spaceId = 7;
-    positions.actors.push_back({ { "A", 1 }, { 0.0f, 0.0f, 0.0f }, 0.0f }); // 6 + 12 + 4 bytes
-    REQUIRE(encode(positions).size() == 6 + 4 + 1 + 22);
-    REQUIRE(encode(positions)[5] == static_cast<std::uint8_t>(PacketType::ActorPositions));
-    REQUIRE(encode(ActorPositions{ 7, {} }).size() == 6 + 4 + 1);
-}
-
-TEST_CASE("Protocol: actor positions hold at most MAX_ACTOR_POSITIONS, the rest are left out")
-{
-    ActorPositions positions;
-    for (std::uint32_t i = 0; i < MAX_ACTOR_POSITIONS + 5; ++i) {
-        positions.actors.push_back({ { "Fallout4.esm", i }, { 0.0f, 0.0f, 0.0f }, 0.0f });
+    ActorStates someStates()
+    {
+        ActorStates states;
+        states.senderTimeMs = 0xFFFFFF00;
+        states.spaceId = 0x0000003C;
+        states.actors.push_back({ { "Fallout4.esm", 0x0006D3A4 }, { -79474.5f, 90589.25f, 7839.0f }, 1.5f, 210.0f, ActorState::WEAPON_DRAWN });
+        states.actors.push_back({ spawnedActorRef(0xFF0012AB), { 1.0f, 2.0f, 3.0f }, -3.0f, 0.0f, 0 });
+        return states;
     }
-    const auto decoded = decodeBytes(encode(positions));
-    REQUIRE(decoded);
-    REQUIRE(std::get<ActorPositions>(*decoded).actors.size() == MAX_ACTOR_POSITIONS);
 }
 
-TEST_CASE("Protocol: damaged actor positions are dropped")
+TEST_CASE("Protocol: actor states survive encode and decode exactly")
 {
-    ActorPositions positions;
-    positions.actors.push_back({ { "Fallout4.esm", 1 }, { 1.0f, 2.0f, 3.0f }, 0.5f });
-    const auto good = encode(positions);
+    const auto decoded = decodeBytes(encode(someStates()));
+    REQUIRE(decoded);
+    REQUIRE(std::get<ActorStates>(*decoded) == someStates());
+}
+
+TEST_CASE("Protocol: actor states are header, time, space, count, then per actor its ref, position, heading, speed, flags")
+{
+    ActorStates states{ 1, 7, { { { "A", 1 }, { 0.0f, 0.0f, 0.0f }, 0.0f, 0.0f, 0 } } }; // ref 6 + 12 + 4 + 4 + 1 bytes
+    REQUIRE(encode(states).size() == 6 + 4 + 4 + 1 + 27);
+    REQUIRE(encode(states)[5] == static_cast<std::uint8_t>(PacketType::ActorStates));
+    REQUIRE(encode(ActorStates{ 1, 7, {} }).size() == 6 + 4 + 4 + 1);
+}
+
+TEST_CASE("Protocol: actor states hold at most MAX_ACTOR_STATES, the rest are left out")
+{
+    ActorStates states;
+    for (std::uint32_t i = 0; i < MAX_ACTOR_STATES + 5; ++i) {
+        states.actors.push_back({ { "Fallout4.esm", i }, { 0.0f, 0.0f, 0.0f }, 0.0f, 0.0f, 0 });
+    }
+    const auto decoded = decodeBytes(encode(states));
+    REQUIRE(decoded);
+    REQUIRE(std::get<ActorStates>(*decoded).actors.size() == MAX_ACTOR_STATES);
+}
+
+TEST_CASE("Protocol: damaged actor states are dropped")
+{
+    const auto good = encode(someStates());
 
     auto shortPacket = good;
     shortPacket.pop_back();
@@ -289,15 +294,49 @@ TEST_CASE("Protocol: damaged actor positions are dropped")
     longPacket.push_back(0);
     REQUIRE_FALSE(decodeBytes(longPacket));
 
-    auto tooMany = encode(ActorPositions{ 1, {} });
-    tooMany[10] = static_cast<std::uint8_t>(MAX_ACTOR_POSITIONS + 1);
+    auto tooMany = encode(ActorStates{ 1, 1, {} });
+    tooMany[14] = static_cast<std::uint8_t>(MAX_ACTOR_STATES + 1);
     REQUIRE_FALSE(decodeBytes(tooMany));
 
-    auto nan = positions;
+    auto nan = someStates();
     nan.actors[0].pos.y = std::numeric_limits<float>::quiet_NaN();
     REQUIRE_FALSE(decodeBytes(encode(nan)));
 
-    auto infHeading = positions;
-    infHeading.actors[0].heading = std::numeric_limits<float>::infinity();
-    REQUIRE_FALSE(decodeBytes(encode(infHeading)));
+    auto infSpeed = someStates();
+    infSpeed.actors[1].speed = std::numeric_limits<float>::infinity();
+    REQUIRE_FALSE(decodeBytes(encode(infSpeed)));
+}
+
+TEST_CASE("Protocol: a spawned actor's ref names the host's form ID")
+{
+    const FormRef ref = spawnedActorRef(0xFF0012AB);
+    REQUIRE(isSpawnedActorRef(ref));
+    REQUIRE(ref.localId == 0xFF0012AB);
+    REQUIRE_FALSE(isSpawnedActorRef({ "Fallout4.esm", 0xFF0012AB }));
+}
+
+TEST_CASE("Protocol: actor spawned survives encode and decode exactly")
+{
+    const ActorSpawned spawned{ 0xFF0012AB, { "Fallout4.esm", 0x0001D9A1 }, { 10.0f, -20.0f, 30.5f }, 2.0f };
+    const auto bytes = encode(spawned);
+    REQUIRE(bytes.size() == 6 + 4 + 17 + 12 + 4);
+    REQUIRE(bytes[5] == static_cast<std::uint8_t>(PacketType::ActorSpawned));
+    const auto decoded = decodeBytes(bytes);
+    REQUIRE(decoded);
+    REQUIRE(std::get<ActorSpawned>(*decoded) == spawned);
+
+    auto nan = spawned;
+    nan.heading = std::numeric_limits<float>::quiet_NaN();
+    REQUIRE_FALSE(decodeBytes(encode(nan)));
+}
+
+TEST_CASE("Protocol: player damage survives encode and decode, and must be a positive finite number")
+{
+    const auto bytes = encode(PlayerDamage{ 12.5f });
+    REQUIRE(bytes.size() == 6 + 4);
+    REQUIRE(bytes[5] == static_cast<std::uint8_t>(PacketType::PlayerDamage));
+    REQUIRE(std::get<PlayerDamage>(*decodeBytes(bytes)) == PlayerDamage{ 12.5f });
+    REQUIRE_FALSE(decodeBytes(encode(PlayerDamage{ 0.0f })));
+    REQUIRE_FALSE(decodeBytes(encode(PlayerDamage{ -1.0f })));
+    REQUIRE_FALSE(decodeBytes(encode(PlayerDamage{ std::numeric_limits<float>::quiet_NaN() })));
 }

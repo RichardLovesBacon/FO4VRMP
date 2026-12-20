@@ -128,10 +128,21 @@ were sent and applied. Send both logs.
 To check the sending side alone: host, run `build\Release\fakepeer.exe --join 127.0.0.1`, and shoot an enemy:
 fakepeer prints "the game says Fallout4.esm:xxxxxx lost NN health".
 
-Characters also stay where the host has them: in the joining player's game, one that drifts more than about 2 m from
-where it is in the host's game is moved back (at most once a second each). Watch a settler or a raider walk around:
-it should be in the same place for both of you, give or take a couple of steps, with a jump now and then. The log's
-30-second summary counts "actors moved to the host's place" on the joining player's side.
+The host's game runs every character near the two of you. In the joining player's game they are puppets: their own
+AI is switched off and they walk where the host's game has them, a fraction of a second behind. Characters the host's
+game spawned as it went (wandering raiders, form IDs starting FF) are copied into the joining game, and the ones the
+joining game spawned itself are hidden, so you both meet the same group. A copy of a leveled raider may look or be
+armed differently, as each game rolls its own. Enemies attack the host's stand-in for the joining player, and the
+health it loses is taken from the joining player in their own game: the stand-in itself never dies.
+
+**You should see:** a settler or a raider walking in the same place for both of you. When the joining player is shot
+in the host's game, they lose health in theirs (the console flashes `DamageActorValue`). The joining player's log has
+`ActorSync:` lines: every 30 seconds how many actors "follow the host's game", "copied the host's ...", and "hid N
+actors this game spawned".
+
+The stand-in for the other player is removed when the link drops, and it stays put through a pause (a load screen)
+rather than being placed again. Copies left by an earlier version, or kept in a save made while linked, are removed
+when you come near them ("removed N stray copies of the other player's character" in the log).
 
 ### Step 6: shared world
 
@@ -153,13 +164,15 @@ other player" on the receiving side). With fakepeer, the host sees fakepeer prin
 
 ## Known limits
 
-- Quests, loot and the rest of the world stay each player's own. Enemies are shared only as damage and deaths: each game moves its own, and characters the game spawns as it goes
-  (wandering encounters, form IDs starting FF) aren't shared at all. Both players need the same plugins.
+- Quests, loot and the rest of the world stay each player's own. The joining player's characters follow the host's,
+  but they don't fight on their own there: attacks and animations are only the host's game's, so in the joining
+  game an enemy walks with its weapon but may not show its swing or shot. Both players need the same plugins and the
+  same save.
 - The world is shared only through what the player does: picking up, containers, doors, locks. Items dropped on the
   ground aren't shared (the drop makes a new object the other game doesn't have), nor are workbenches' build mode,
   terminals, or anything a quest changes. Items moved in a workbench's inventory are, as it is a container.
 - The other player looks like your own character (the NPC is a copy of the player's base form). `sAvatarPlugin` and
   `iAvatarFormID` can point at any other NPC.
-- Their character is placed in your world, so a save made while they're linked may keep a copy of it. Unlink
-  (`sMode = "off"`) before saving to be safe.
+- Their character is placed in your world, so a save made while they're linked may keep a copy of it; the mod removes
+  such copies when you come near them. Unlinking (`sMode = "off"`) before saving is still the cleanest.
 - Hands follow the controllers' positions, not yet their rotation, and fingers don't move.

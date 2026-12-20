@@ -9,7 +9,7 @@ namespace fo4vrmp::net
     {
         constexpr std::uint8_t RELIABLE_CHANNEL = 0; // Hello, Bye, what happened to actors
         constexpr std::uint8_t POSE_CHANNEL = 1; // poses: unreliable and sequenced, so a late one is dropped
-        constexpr std::uint8_t ACTORS_CHANNEL = 2; // the host's actor positions: unreliable and sequenced, as poses
+        constexpr std::uint8_t ACTORS_CHANNEL = 2; // the host's actor states: unreliable and sequenced, as poses
         constexpr std::size_t CHANNEL_COUNT = 3;
         constexpr std::uint32_t PEER_TIMEOUT_MS = 60000;
         constexpr auto RECONNECT_INTERVAL = std::chrono::seconds(3);
@@ -225,11 +225,21 @@ namespace fo4vrmp::net
         }
     }
 
-    void Session::sendActorPositions(const ActorPositions& positions)
+    void Session::sendActorStates(const ActorStates& states)
     {
         if (isConnected()) {
-            send(_impl->peer, ACTORS_CHANNEL, positions, 0);
+            send(_impl->peer, ACTORS_CHANNEL, states, 0);
         }
+    }
+
+    void Session::sendActorSpawned(const ActorSpawned& spawned)
+    {
+        sendReliable(spawned);
+    }
+
+    void Session::sendPlayerDamage(const PlayerDamage& damage)
+    {
+        sendReliable(damage);
     }
 
     void Session::sendActorDamage(const ActorDamage& damage)
