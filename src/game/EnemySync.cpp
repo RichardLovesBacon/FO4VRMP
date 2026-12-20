@@ -228,8 +228,12 @@ namespace fo4vrmp
         if (actor) {
             const auto& location = actor->data.location;
             const float off = net::length(net::Vec3{ location.x, location.y, location.z } - probe.target);
-            logger::info("EnemySync: move check: a second after moving {:08X} to ({:.0f}, {:.0f}, {:.0f}) it is {:.0f} units from there", probe.actor,
-                probe.target.x, probe.target.y, probe.target.z, off);
+            logger::info("EnemySync: move check: a second after moving {:08X} to ({:.0f}, {:.0f}, {:.0f}) it is {:.0f} units from there",
+                probe.actor,
+                probe.target.x,
+                probe.target.y,
+                probe.target.z,
+                off);
         }
         int shown = 0;
         for (const auto& line : game::console::lines().since(probe.consoleAfter)) {

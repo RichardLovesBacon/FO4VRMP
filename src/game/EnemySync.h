@@ -44,6 +44,7 @@ namespace fo4vrmp
         net::DriftCorrector _drift;
         std::uint64_t _nextPositionsMs = 0;
         int _moved = 0;
+
         // the first move is checked a second later: did the actor get there, and what did the console say
         struct MoveProbe
         {
@@ -52,6 +53,7 @@ namespace fo4vrmp
             std::uint64_t consoleAfter = 0;
             std::uint64_t checkAtMs = 0;
         };
+
         std::optional<MoveProbe> _moveProbe;
         bool _moveProbed = false;
         // actors whose report couldn't be applied, logged once each per summary
