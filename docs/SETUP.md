@@ -137,6 +137,11 @@ With the same save loaded and standing together:
   the change.
 - One opens or closes a normal door (not one that loads another area): it opens or closes for the other.
 - One picks a lock and opens the door or container: it is unlocked for the other.
+- One harvests a plant (tato, corn, mutfruit): it is harvested for the other, who doesn't get the produce. The other
+  player's character has to be in your world for this.
+
+The log says "the game's container events are coming" and "the game's activate events are coming" once each, as soon
+as the game sends any: if those lines are missing, the mod doesn't hear the game.
 
 The log shows `WorldSync:` lines for each, on both sides ("picked up", "took", "used door", "unlocked", and "by the
 other player" on the receiving side). With fakepeer, the host sees fakepeer print each one.

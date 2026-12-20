@@ -258,7 +258,7 @@ namespace fo4vrmp
         } else if (const auto* items = std::get_if<net::ContainerItems>(&event)) {
             _world.applyRemote(*items);
         } else if (const auto* activated = std::get_if<net::RefActivated>(&event)) {
-            _world.applyRemote(*activated, now);
+            _world.applyRemote(*activated, now, _avatar.getActor());
         } else if (const auto* unlocked = std::get_if<net::RefUnlocked>(&event)) {
             _world.applyRemote(*unlocked);
         }

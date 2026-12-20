@@ -1,5 +1,6 @@
 #pragma once
 
+#include <atomic>
 #include <mutex>
 #include <unordered_map>
 #include <vector>
@@ -12,7 +13,7 @@ namespace fo4vrmp
     /**
      * Shares what the player does to the world with the other player's game: an item picked up off the ground goes
      * from both worlds, items taken from or put in a container (a body's too) are taken or put in both, a door opened
-     * or closed opens or closes in both, and a lock picked is unlocked in both. Only forms both games have count: ones
+     * or closed opens or closes in both, a plant harvested is harvested in both, and a lock picked is unlocked in both. Only forms both games have count: ones
      * placed by a plugin (forms::refOf). Load doors are left alone, as using one moves the player.
      *
      * The game's events (container changed, activate) are queued as they come and handled in update.
@@ -30,7 +31,8 @@ namespace fo4vrmp
         // What the other player's game reports
         void applyRemote(const net::RefPickedUp& picked);
         void applyRemote(const net::ContainerItems& items);
-        void applyRemote(const net::RefActivated& activated, std::uint64_t nowMs);
+        // `avatar` is the other player's character here, which harvests plants for them; null when it isn't in the world
+        void applyRemote(const net::RefActivated& activated, std::uint64_t nowMs, RE::Actor* avatar);
         void applyRemote(const net::RefUnlocked& unlocked);
 
         // Forget what was queued and known, as after a load or a new link
@@ -57,6 +59,12 @@ namespace fo4vrmp
         std::vector<ContainerChange> _containerChanges;
         std::vector<RE::TESFormID> _activated; // activated by the player
         bool _sinksRegistered = false;
+        // whether any container or activate event came at all, logged once each: a silent log otherwise can't tell
+        // "nothing to share happened" from "the events don't come"
+        std::atomic<bool> _containerEventSeen = false;
+        std::atomic<bool> _activateEventSeen = false;
+        bool _containerEventLogged = false;
+        bool _activateEventLogged = false;
 
         // the lock state of each reference the player activated, as last seen, to see when they pick it
         std::unordered_map<RE::TESFormID, bool> _knownLocked;

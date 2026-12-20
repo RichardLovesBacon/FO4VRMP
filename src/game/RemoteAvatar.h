@@ -37,8 +37,10 @@ namespace fo4vrmp
 
         bool isSpawned() const;
 
-    private:
+        // The NPC, while it is in the world
         RE::Actor* getActor() const;
+
+    private:
         RE::Actor* spawn(const net::PoseFrame& pose, const Settings& settings);
         static void placeBody(RE::Actor* actor, const net::PoseFrame& pose);
         static void driveHead(RE::NiAVObject* root, const net::PoseFrame& pose);

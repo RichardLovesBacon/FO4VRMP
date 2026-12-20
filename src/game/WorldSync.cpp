@@ -42,6 +42,7 @@ namespace fo4vrmp
 
     RE::BSEventNotifyControl WorldSync::ProcessEvent(const RE::TESContainerChangedEvent& event, RE::BSTEventSource<RE::TESContainerChangedEvent>*)
     {
+        _containerEventSeen = true;
         // only what the player moves: into their inventory or out of it
         if (event.oldContainerFormID == PLAYER_REF_ID || event.newContainerFormID == PLAYER_REF_ID) {
             std::scoped_lock lock(_queueLock);
@@ -52,6 +53,7 @@ namespace fo4vrmp
 
     RE::BSEventNotifyControl WorldSync::ProcessEvent(const RE::TESActivateEvent& event, RE::BSTEventSource<RE::TESActivateEvent>*)
     {
+        _activateEventSeen = true;
         const auto player = game::getPlayer();
         if (event.objectActivated && event.actionRef && event.actionRef.get() == player) {
             std::scoped_lock lock(_queueLock);
@@ -68,6 +70,14 @@ namespace fo4vrmp
             std::scoped_lock lock(_queueLock);
             changes.swap(_containerChanges);
             activated.swap(_activated);
+        }
+        if (_containerEventSeen && !_containerEventLogged) {
+            _containerEventLogged = true;
+            logger::info("WorldSync: the game's container events are coming");
+        }
+        if (_activateEventSeen && !_activateEventLogged) {
+            _activateEventLogged = true;
+            logger::info("WorldSync: the game's activate events are coming");
         }
         // activations first: a door unlocked and opened is unlocked before it is opened in the other game
         for (const auto formId : activated) {
@@ -109,8 +119,8 @@ namespace fo4vrmp
 
     /**
      * The player used something. A lock that was locked when they last used it and isn't now was picked (or opened
-     * with a key): unlocked in the other game too. A door, not a load door, opens or closes: activated in the other
-     * game too, unless this was that game's activation coming back.
+     * with a key): unlocked in the other game too. A door, not a load door, opens or closes, and a plant is harvested:
+     * activated in the other game too, unless this was that game's activation coming back.
      */
     void WorldSync::handleActivated(net::Session& session, const RE::TESFormID formId, const std::uint64_t nowMs)
     {
@@ -130,6 +140,11 @@ namespace fo4vrmp
         _knownLocked[formId] = locked;
 
         const auto base = object->GetObjectReference();
+        if (base && base->GetFormType() == RE::ENUM_FORM_ID::kFLOR) {
+            logger::info("WorldSync: harvested {}", describe(*ref));
+            session.sendWorld(net::RefActivated{ *ref });
+            return;
+        }
         if (!base || base->GetFormType() != RE::ENUM_FORM_ID::kDOOR || locked) {
             return;
         }
@@ -173,10 +188,24 @@ namespace fo4vrmp
         }
     }
 
-    void WorldSync::applyRemote(const net::RefActivated& activated, const std::uint64_t nowMs)
+    /**
+     * A plant is harvested by the other player's character, so it is harvested here without the produce going to this
+     * player. A door is activated by the player.
+     */
+    void WorldSync::applyRemote(const net::RefActivated& activated, const std::uint64_t nowMs, RE::Actor* avatar)
     {
         const auto object = forms::lookupLoadedRef(activated.ref);
         if (!object) {
+            return;
+        }
+        const auto base = object->GetObjectReference();
+        if (base && base->GetFormType() == RE::ENUM_FORM_ID::kFLOR) {
+            if (!avatar) {
+                logger::info("WorldSync: {} harvested by the other player, but their character isn't here to harvest it", describe(activated.ref));
+                return;
+            }
+            logger::info("WorldSync: {} harvested by the other player", describe(activated.ref));
+            run(std::format("{:08X}.Activate {:08X}", object->GetFormID(), avatar->GetFormID()));
             return;
         }
         logger::info("WorldSync: door {} used by the other player", describe(activated.ref));
