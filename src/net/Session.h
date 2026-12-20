@@ -57,8 +57,8 @@ namespace fo4vrmp::net
         // The other player's game reports what happened to actors (ActorDamage, ActorKilled) and what its player did to
         // the world (RefPickedUp, ContainerItems, RefActivated, RefUnlocked), and from the host, its actors (ActorStates,
         // ActorSpawned) and the hurt our character there took (PlayerDamage)
-        using Event =
-            std::variant<Connected, Disconnected, PoseReceived, VersionMismatch, ActorDamage, ActorKilled, RefPickedUp, ContainerItems, RefActivated, RefUnlocked, ActorStates, ActorSpawned, PlayerDamage>;
+        using Event = std::variant<Connected, Disconnected, PoseReceived, VersionMismatch, ActorDamage, ActorKilled, RefPickedUp, ContainerItems, RefActivated, RefUnlocked,
+            ActorStates, ActorSpawned, PlayerDamage>;
 
         Session();
         ~Session();

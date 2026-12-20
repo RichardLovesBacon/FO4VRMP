@@ -66,6 +66,7 @@ namespace fo4vrmp
             std::uint64_t timeMs = 0;
             float speed = 0.0f;
         };
+
         std::unordered_map<RE::TESFormID, Seen> _seen;
         std::unordered_map<RE::TESFormID, std::uint64_t> _spawnSentMs;
         std::uint64_t _nextStatesMs = 0;

@@ -46,6 +46,7 @@ namespace fo4vrmp
         // The copy of the host's actor, or 0
         RE::TESFormID copyOf(std::uint32_t hostFormId) const;
         bool isCopy(RE::TESFormID local) const;
+
         const std::unordered_map<std::uint32_t, RE::TESFormID>& copies() const
         {
             return _hostToLocal;

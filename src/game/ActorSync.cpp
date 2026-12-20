@@ -177,8 +177,7 @@ namespace fo4vrmp
         }
         auto position = RE::NiPoint3{ spawned.pos.x, spawned.pos.y, spawned.pos.z };
         auto angle = RE::NiPoint3{ 0.0f, 0.0f, spawned.heading };
-        const auto handle = RE::ScriptUtil::PlaceAtMeFunctionBase(player, static_cast<RE::TESObject*>(form),
-            1, position, angle, 1.0f, false, false);
+        const auto handle = RE::ScriptUtil::PlaceAtMeFunctionBase(player, static_cast<RE::TESObject*>(form), 1, position, angle, 1.0f, false, false);
         const auto ref = handle.get();
         const auto actor = ref ? ref->As<RE::Actor>() : nullptr;
         if (!actor) {
