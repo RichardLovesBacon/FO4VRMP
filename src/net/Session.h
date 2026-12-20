@@ -58,8 +58,7 @@ namespace fo4vrmp::net
         // the world (RefPickedUp, ContainerItems, RefActivated, RefUnlocked), and from the host, its actors (ActorStates,
         // ActorSpawned) and the hurt our character there took (PlayerDamage)
         using Event = std::variant<Connected, Disconnected, PoseReceived, VersionMismatch, ActorDamage, ActorKilled, RefPickedUp, ContainerItems, RefActivated, RefUnlocked,
-            ActorStates, ActorSpawned, PlayerDamage, BuildPlaced, BuildMoved, BuildRemoved,
-            PlayerGear, PlayerFired>;
+            ActorStates, ActorSpawned, PlayerDamage, BuildPlaced, BuildMoved, BuildRemoved, PlayerGear, PlayerFired>;
 
         Session();
         ~Session();

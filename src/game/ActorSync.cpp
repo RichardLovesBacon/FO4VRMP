@@ -149,7 +149,9 @@ namespace fo4vrmp
             _nextHostSummaryMs = nowMs + 30000;
             if (_graphMotionSent || _computedMotionSent) {
                 logger::info("ActorSync: sent actor motion {} times from their animation's Speed, {} times worked out from their moves; {} of them firing",
-                    _graphMotionSent, _computedMotionSent, _firingSent);
+                    _graphMotionSent,
+                    _computedMotionSent,
+                    _firingSent);
             }
             _firingSent = 0;
             _graphMotionSent = 0;
@@ -337,9 +339,13 @@ namespace fo4vrmp
             _nextSummaryMs = nowMs + 30000;
             if (!_puppets.empty() || _copiesMade) {
                 logger::info("ActorSync: {} actors follow the host's game; {} copies of its spawned actors made in the last 30 s", _puppets.size(), _copiesMade);
-                logger::info("ActorSync: walk animations: {} start/stop events taken, {} refused; after the animation update their Speed was kept {} "
-                             "times, overwritten by the game {} times",
-                    _moveEventsTaken, _moveEventsRefused, _speedKept, _speedOverwritten);
+                logger::info(
+                    "ActorSync: walk animations: {} start/stop events taken, {} refused; after the animation update their Speed was kept {} "
+                    "times, overwritten by the game {} times",
+                    _moveEventsTaken,
+                    _moveEventsRefused,
+                    _speedKept,
+                    _speedOverwritten);
                 logger::info("ActorSync: {} gunshots of the host's actors sounded", _shotSounds);
             }
             _shotSounds = 0;

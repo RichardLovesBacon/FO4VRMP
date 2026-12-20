@@ -51,8 +51,7 @@ namespace fo4vrmp
     private:
         struct Puppet
         {
-            net::PoseBuffer poses{ { .delayMs = 150, 
-                .staleMs = 5000, .capacity = 64 } };
+            net::PoseBuffer poses{ { .delayMs = 150, .staleMs = 5000, .capacity = 64 } };
             net::FormRef ref;
             float speed = 0.0f;
             float direction = 0.0f;
