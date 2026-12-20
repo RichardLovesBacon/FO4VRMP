@@ -16,7 +16,6 @@ namespace fo4vrmp
         constexpr std::uint32_t MAX_HIGH_ACTORS = 1000;
         // how often the host sends where its actors are
         constexpr std::uint64_t POSITIONS_INTERVAL_MS = 200;
-        constexpr float RADIANS_TO_DEGREES = 57.2957795f;
 
         const RE::ActorValueInfo* healthAV()
         {
@@ -179,8 +178,9 @@ namespace fo4vrmp
     }
 
     /**
-     * Moves an actor with the console's SetPosition and SetAngle, which also move its character controller, so its
-     * own movement goes on from the new place. Dead actors are left where they fell.
+     * Moves an actor with Actor::SetPosition, the engine's move that takes its character controller along (as MoveTo
+     * does), so its own movement goes on from the new place. The console's SetPosition only moved the 3D, which the
+     * controller put straight back. Dead actors are left where they fell.
      */
     void EnemySync::applyRemote(const net::ActorPositions& positions, const std::optional<std::uint32_t> localSpaceId, const std::uint64_t nowMs)
     {
@@ -203,10 +203,8 @@ namespace fo4vrmp
                 game::console::startCapture();
                 _moveProbe = MoveProbe{ id, remote.pos, game::console::lines().lastNumber(), nowMs + 1000 };
             }
-            game::console::executeCommand(std::format("{:08X}.SetPosition X {:.1f}", id, remote.pos.x));
-            game::console::executeCommand(std::format("{:08X}.SetPosition Y {:.1f}", id, remote.pos.y));
-            game::console::executeCommand(std::format("{:08X}.SetPosition Z {:.1f}", id, remote.pos.z));
-            game::console::executeCommand(std::format("{:08X}.SetAngle Z {:.1f}", id, remote.heading * RADIANS_TO_DEGREES));
+            actor->data.angle.z = remote.heading;
+            actor->SetPosition(RE::NiPoint3{ remote.pos.x, remote.pos.y, remote.pos.z }, true);
             ++_moved;
         }
     }
