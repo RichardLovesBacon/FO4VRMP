@@ -10,9 +10,8 @@ namespace fo4vrmp
 {
     /**
      * Shares settlement building: what one player builds at a workshop is placed in the other's game, and what they
-     * move, scrap or store there is moved or removed in both. A thing built in one game is a copy in the other, so
-     * each game keeps which of its things copy which of the other's, in its save (the co-save), to know them again
-     * after a load.
+     * move, scrap or store there is moved or removed in both. A thing built in one game is a copy in the other,
+     * kept in CopiedRefs.
      *
      * A copy is only a placed object: it isn't part of the other game's settlement, so it doesn't count for food,
      * water, beds or defense there, and the components it took come only out of the builder's workshop.
@@ -36,14 +35,8 @@ namespace fo4vrmp
         void applyRemote(const net::BuildMoved& moved);
         void applyRemote(const net::BuildRemoved& removed);
 
-        // Forget what was queued, as on a new link
+        // Forget what was queued, as on a new link or a load
         void clearQueue();
-        // Forget the copies too, as before a load
-        void clear();
-
-        // The copies, as pairs of the other game's form ID and this game's, kept in the save
-        std::vector<std::pair<std::uint32_t, std::uint32_t>> copies() const;
-        void addCopy(std::uint32_t remoteId, RE::TESFormID localId);
 
         RE::BSEventNotifyControl ProcessEvent(const RE::Workshop::ItemPlacedEvent& event, RE::BSTEventSource<RE::Workshop::ItemPlacedEvent>*) override;
         RE::BSEventNotifyControl ProcessEvent(const RE::Workshop::ItemMovedEvent& event, RE::BSTEventSource<RE::Workshop::ItemMovedEvent>*) override;
@@ -67,17 +60,8 @@ namespace fo4vrmp
         };
 
         void queue(Kind kind, const RE::TESObjectREFR* ref);
-        // The shared name of this game's `ref`, or none for one the other game can't know
-        std::optional<net::FormRef> nameOf(RE::TESFormID ref) const;
-        // This game's reference the other game named so, or null
-        RE::TESObjectREFR* resolve(const net::FormRef& ref) const;
-        void forgetCopy(RE::TESFormID localId);
-
         bool _sinksRegistered = false;
         std::mutex _queueLock;
         std::vector<Change> _changes;
-
-        std::unordered_map<std::uint32_t, RE::TESFormID> _remoteToLocal;
-        std::unordered_map<RE::TESFormID, std::uint32_t> _localToRemote;
     };
 }

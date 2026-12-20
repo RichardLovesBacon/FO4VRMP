@@ -8,6 +8,7 @@
 
 #include "core/game/Console.h"
 #include "core/game/PlayerNodes.h"
+#include "game/CopiedRefs.h"
 #include "game/FormRefs.h"
 
 namespace fo4vrmp
@@ -115,32 +116,6 @@ namespace fo4vrmp
         return RE::BSEventNotifyControl::kContinue;
     }
 
-    std::optional<net::FormRef> BuildSync::nameOf(const RE::TESFormID ref) const
-    {
-        if (!isSpawned(ref)) {
-            return forms::refOf(ref);
-        }
-        if (const auto it = _localToRemote.find(ref); it != _localToRemote.end()) {
-            return net::FormRef{ std::string(net::BUILT_BY_RECEIVER), it->second };
-        }
-        return net::FormRef{ std::string(net::BUILT_BY_SENDER), ref };
-    }
-
-    RE::TESObjectREFR* BuildSync::resolve(const net::FormRef& ref) const
-    {
-        RE::TESFormID local = 0;
-        if (ref.plugin == net::BUILT_BY_SENDER) {
-            const auto it = _remoteToLocal.find(ref.localId);
-            local = it != _remoteToLocal.end() ? it->second : 0;
-        } else if (ref.plugin == net::BUILT_BY_RECEIVER) {
-            local = isSpawned(ref.localId) ? ref.localId : 0;
-        } else {
-            return forms::lookupLoadedRef(ref);
-        }
-        const auto form = local ? RE::TESForm::GetFormByID(local) : nullptr;
-        return form ? form->As<RE::TESObjectREFR>() : nullptr;
-    }
-
     void BuildSync::update(net::Session& session)
     {
         std::vector<Change> changes;
@@ -149,7 +124,7 @@ namespace fo4vrmp
             changes.swap(_changes);
         }
         for (const auto& change : changes) {
-            const auto name = nameOf(change.ref);
+            const auto name = CopiedRefs::get().nameOf(change.ref);
             if (!name) {
                 continue;
             }
@@ -171,7 +146,7 @@ namespace fo4vrmp
             case Kind::Removed:
                 logger::info("BuildSync: scrapped or stored {}", forms::describe(*name));
                 session.sendBuild(net::BuildRemoved{ *name });
-                forgetCopy(change.ref);
+                CopiedRefs::get().forget(change.ref);
                 break;
             }
         }
@@ -179,7 +154,7 @@ namespace fo4vrmp
 
     void BuildSync::applyRemote(const net::BuildPlaced& placed)
     {
-        if (placed.item.plugin != net::BUILT_BY_SENDER || _remoteToLocal.contains(placed.item.localId)) {
+        if (placed.item.plugin != net::BUILT_BY_SENDER || CopiedRefs::get().hasCopyOf(placed.item)) {
             return;
         }
         const auto player = game::getPlayer();
@@ -199,13 +174,13 @@ namespace fo4vrmp
         }
         // placed at the player first by some kinds of object: put it where it was built
         moveRef(ref.get(), placed.pos, placed.angle);
-        addCopy(placed.item.localId, ref->GetFormID());
+        CopiedRefs::get().add(placed.item.localId, ref->GetFormID());
         logger::info("BuildSync: the other player built {} ({:08X} there), placed as {:08X}", forms::describe(placed.base), placed.item.localId, ref->GetFormID());
     }
 
     void BuildSync::applyRemote(const net::BuildMoved& moved)
     {
-        const auto ref = resolve(moved.item);
+        const auto ref = CopiedRefs::get().resolve(moved.item);
         if (!ref) {
             logger::info("BuildSync: the other player moved {}, which isn't here", forms::describe(moved.item));
             return;
@@ -216,7 +191,7 @@ namespace fo4vrmp
 
     void BuildSync::applyRemote(const net::BuildRemoved& removed)
     {
-        const auto ref = resolve(removed.ref);
+        const auto ref = CopiedRefs::get().resolve(removed.ref);
         if (!ref) {
             logger::info("BuildSync: the other player scrapped {}, which isn't here", forms::describe(removed.ref));
             return;
@@ -227,39 +202,13 @@ namespace fo4vrmp
         if (isSpawned(id)) {
             game::console::executeCommand(std::format("{:08X}.MarkForDelete", id));
         }
-        forgetCopy(id);
+        CopiedRefs::get().forget(id);
         logger::info("BuildSync: the other player scrapped {} ({:08X} here)", forms::describe(removed.ref), id);
-    }
-
-    void BuildSync::addCopy(const std::uint32_t remoteId, const RE::TESFormID localId)
-    {
-        _remoteToLocal[remoteId] = localId;
-        _localToRemote[localId] = remoteId;
-    }
-
-    void BuildSync::forgetCopy(const RE::TESFormID localId)
-    {
-        if (const auto it = _localToRemote.find(localId); it != _localToRemote.end()) {
-            _remoteToLocal.erase(it->second);
-            _localToRemote.erase(it);
-        }
-    }
-
-    std::vector<std::pair<std::uint32_t, std::uint32_t>> BuildSync::copies() const
-    {
-        return { _remoteToLocal.begin(), _remoteToLocal.end() };
     }
 
     void BuildSync::clearQueue()
     {
         std::scoped_lock lock(_queueLock);
         _changes.clear();
-    }
-
-    void BuildSync::clear()
-    {
-        clearQueue();
-        _remoteToLocal.clear();
-        _localToRemote.clear();
     }
 }

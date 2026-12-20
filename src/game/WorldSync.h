@@ -34,6 +34,7 @@ namespace fo4vrmp
         // `avatar` is the other player's character here, which harvests plants for them; null when it isn't in the world
         void applyRemote(const net::RefActivated& activated, std::uint64_t nowMs, RE::Actor* avatar);
         void applyRemote(const net::RefUnlocked& unlocked);
+        void applyRemote(const net::ItemDropped& dropped);
 
         // Forget what was queued and known, as after a load or a new link
         void clear();
@@ -53,10 +54,12 @@ namespace fo4vrmp
 
         void handle(net::Session& session, const ContainerChange& change, std::uint64_t nowMs);
         void sendPickup(net::Session& session, RE::TESFormID formId, std::uint64_t nowMs);
+        void sendDrop(net::Session& session, const ContainerChange& change);
         void handleActivated(net::Session& session, RE::TESFormID formId, std::uint64_t nowMs);
         static bool isLocked(RE::TESObjectREFR* ref);
 
         std::mutex _queueLock;
+        bool _dropWithoutRefLogged = false;
         std::vector<ContainerChange> _containerChanges;
         std::vector<RE::TESFormID> _activated; // activated by the player
         bool _sinksRegistered = false;

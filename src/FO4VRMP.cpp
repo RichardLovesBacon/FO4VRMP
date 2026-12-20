@@ -10,6 +10,7 @@
 #include "core/game/GameUtils.h"
 #include "core/game/PlayerNodes.h"
 #include "game/LocalPose.h"
+#include "game/CopiedRefs.h"
 #include "game/SpawnedActors.h"
 #include "net/FakePeerScript.h"
 
@@ -136,6 +137,7 @@ namespace fo4vrmp
         _building.clearQueue();
         _gear.clearRemote();
         _gear.resend();
+        _clock.clear();
         _localSpaceId.reset();
     }
 
@@ -144,8 +146,9 @@ namespace fo4vrmp
         // while the old world is still there, so the character and copies aren't left in it
         _avatar.despawn();
         _actors.release();
-        // the loaded save's co-save gives the copies of the other player's building back
-        _building.clear();
+        // the loaded save's co-save gives the copies of the other player's building and drops back
+        _building.clearQueue();
+        CopiedRefs::get().clear();
     }
 
     void FO4VRMP::onFrameUpdate()
@@ -180,6 +183,9 @@ namespace fo4vrmp
             _building.update(_session);
         } else {
             _building.clearQueue();
+        }
+        if (g_config.shareWorld && _session.isConnected() && _link.mode == Mode::Host) {
+            _clock.updateHost(_session, now);
         }
         if (g_config.shareWorld && _session.isConnected()) {
             _world.update(_session, now);
@@ -246,6 +252,7 @@ namespace fo4vrmp
         _remotePoses.clear();
         _gear.clearRemote();
         _gear.resend();
+        _clock.clear();
         if (game::isPlayerLoaded()) {
             _actors.release();
         } else {
@@ -263,7 +270,7 @@ namespace fo4vrmp
     void FO4VRMP::onCoSaveWrite(const game::CoSaveWriter& writer)
     {
         std::vector<std::uint32_t> flat;
-        for (const auto& [remoteId, localId] : _building.copies()) {
+        for (const auto& [remoteId, localId] : CopiedRefs::get().all()) {
             flat.push_back(remoteId);
             flat.push_back(localId);
         }
@@ -285,11 +292,11 @@ namespace fo4vrmp
                 std::memcpy(&remoteId, record->data.data() + at, 4);
                 std::memcpy(&localId, record->data.data() + at + 4, 4);
                 if (const auto resolved = reader.resolveFormID(localId)) {
-                    _building.addCopy(remoteId, *resolved);
+                    CopiedRefs::get().add(remoteId, *resolved);
                     ++kept;
                 }
             }
-            logger::info("BuildSync: {} copies of the other player's building known from the save", kept);
+            logger::info("CopiedRefs: {} copies of what the other player built or dropped known from the save", kept);
         }
     }
 
@@ -410,6 +417,12 @@ namespace fo4vrmp
             _world.applyRemote(*activated, now, _avatar.getActor());
         } else if (const auto* unlocked = std::get_if<net::RefUnlocked>(&event)) {
             _world.applyRemote(*unlocked);
+        } else if (const auto* dropped = std::get_if<net::ItemDropped>(&event)) {
+            _world.applyRemote(*dropped);
+        } else if (const auto* clock = std::get_if<net::WorldClock>(&event)) {
+            if (_link.mode == Mode::Join) {
+                _clock.applyRemote(*clock);
+            }
         }
     }
 

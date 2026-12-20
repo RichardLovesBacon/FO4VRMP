@@ -238,9 +238,9 @@ TEST_CASE("Protocol: damaged world packets are dropped")
     REQUIRE_FALSE(decodeBytes(encode(ContainerItems{ ref, { "", 1 }, 2 })));
 }
 
-TEST_CASE("Protocol: version 6 adds actor direction, player gear and shots to version 5's actor states, spawns and player damage")
+TEST_CASE("Protocol: version 7 adds dropped items and the world clock to version 6")
 {
-    REQUIRE(PROTOCOL_VERSION == 6);
+    REQUIRE(PROTOCOL_VERSION == 7);
 }
 
 namespace
@@ -395,4 +395,22 @@ TEST_CASE("Protocol: gear and shots survive encode and decode")
 
     REQUIRE(std::get<PlayerFired>(*decodeBytes(encode(PlayerFired{ 3 }))) == PlayerFired{ 3 });
     REQUIRE_FALSE(decodeBytes(encode(PlayerFired{ 0 })));
+}
+
+TEST_CASE("Protocol: dropped items and the world clock survive encode and decode")
+{
+    const ItemDropped dropped{ { std::string(BUILT_BY_SENDER), 0xFF000ABC }, { "Fallout4.esm", 0x59B02 }, 3, { 1.0f, 2.0f, 3.0f } };
+    const auto bytes = encode(dropped);
+    REQUIRE(bytes[5] == static_cast<std::uint8_t>(PacketType::ItemDropped));
+    REQUIRE(std::get<ItemDropped>(*decodeBytes(bytes)) == dropped);
+    auto none = dropped;
+    none.count = 0;
+    REQUIRE_FALSE(decodeBytes(encode(none)));
+
+    const WorldClock clock{ 13.5f, FormRef{ "Fallout4.esm", 0x1F0EA } };
+    REQUIRE(std::get<WorldClock>(*decodeBytes(encode(clock))) == clock);
+    const WorldClock noWeather{ 2.25f, std::nullopt };
+    REQUIRE(std::get<WorldClock>(*decodeBytes(encode(noWeather))) == noWeather);
+    REQUIRE_FALSE(decodeBytes(encode(WorldClock{ 25.0f, std::nullopt })));
+    REQUIRE_FALSE(decodeBytes(encode(WorldClock{ std::numeric_limits<float>::quiet_NaN(), std::nullopt })));
 }

@@ -160,6 +160,10 @@ With the same save loaded and standing together:
   the change.
 - One opens or closes a normal door (not one that loads another area): it opens or closes for the other.
 - One picks a lock and opens the door or container: it is unlocked for the other.
+- One drops an item from their inventory: it lands at the same spot for the other, and whoever picks it up takes it
+  from both worlds. Each of you keeps your own copy of the item in hand, so only the one who picks it up gets it.
+- The joining player's time of day and weather follow the host's (set within a few seconds of linking, and when the
+  host's weather changes).
 - One harvests a plant (tato, corn, mutfruit): it is harvested for the other, who doesn't get the produce. The other
   player's character has to be in your world for this.
 
@@ -167,7 +171,8 @@ The log says "the game's container events are coming" and "the game's activate e
 as the game sends any: if those lines are missing, the mod doesn't hear the game.
 
 The log shows `WorldSync:` lines for each, on both sides ("picked up", "took", "used door", "unlocked", and "by the
-other player" on the receiving side). With fakepeer, the host sees fakepeer print each one.
+other player" on the receiving side), "dropped ... as", "the other player dropped ... placed as", and `ClockSync:`
+lines on the joining side when the time or weather is set. With fakepeer, the host sees fakepeer print each one.
 
 ### Step 6b: what you wear and carry
 
@@ -199,9 +204,8 @@ scrapping something built before still reaches the other game.
   but they don't fight on their own there: attacks and animations are only the host's game's, so in the joining
   game an enemy walks with its weapon but may not show its swing or shot. Both players need the same plugins and the
   same save.
-- The world is shared only through what the player does: picking up, containers, doors, locks. Items dropped on the
-  ground aren't shared (the drop makes a new object the other game doesn't have), nor are terminals, or anything a
-  quest changes.
+- The world is shared only through what the player does: picking up, containers, doors, locks. Terminals and anything a
+  quest changes aren't shared.
 - Building is shared as placed objects: something the other player built isn't part of your settlement, so it doesn't
   count for its food, water, beds or defense, its power wires don't carry over, and the components came only out of
   the builder's workbench. Items moved in a workbench's inventory are, as it is a container.

@@ -4,6 +4,7 @@
 
 #include "core/game/Console.h"
 #include "core/game/PlayerNodes.h"
+#include "game/CopiedRefs.h"
 #include "game/FormRefs.h"
 
 namespace fo4vrmp
@@ -124,6 +125,10 @@ namespace fo4vrmp
             sendPickup(session, change.reference, nowMs);
             return;
         }
+        if (change.oldContainer == PLAYER_REF_ID && change.newContainer == 0) {
+            sendDrop(session, change);
+            return;
+        }
 
         const bool taken = change.newContainer == PLAYER_REF_ID;
         const auto container = forms::refOf(taken ? change.oldContainer : change.newContainer);
@@ -187,23 +192,83 @@ namespace fo4vrmp
      */
     void WorldSync::sendPickup(net::Session& session, const RE::TESFormID formId, const std::uint64_t nowMs)
     {
-        const auto ref = forms::refOf(formId);
+        // a plugin's item, or one dropped by a player (this game's own, or the copy of the other player's)
+        const auto ref = formId ? CopiedRefs::get().nameOf(formId) : std::nullopt;
         if (!ref || _sentPickups.contains(formId)) {
             return;
         }
         _sentPickups[formId] = nowMs;
         logger::info("WorldSync: picked up {}", describe(*ref));
         session.sendWorld(net::RefPickedUp{ *ref });
+        CopiedRefs::get().forget(formId);
+    }
+
+    /**
+     * The player dropped an item on the ground: a new reference, placed as a copy in the other game, named so its
+     * pickup in either game takes it from both.
+     */
+    void WorldSync::sendDrop(net::Session& session, const ContainerChange& change)
+    {
+        const auto base = forms::refOf(change.item);
+        const auto form = change.reference ? RE::TESForm::GetFormByID(change.reference) : nullptr;
+        const auto ref = form ? form->As<RE::TESObjectREFR>() : nullptr;
+        if (!base || !ref) {
+            if (!_dropWithoutRefLogged) {
+                _dropWithoutRefLogged = true;
+                logger::info("WorldSync: dropped {:08X}, but the game gave no reference for it, so drops aren't shared", change.item);
+            }
+            return;
+        }
+        const auto name = CopiedRefs::get().nameOf(ref->GetFormID());
+        if (!name) {
+            return;
+        }
+        const auto& location = ref->data.location;
+        logger::info("WorldSync: dropped {} of {} as {:08X}", change.count, describe(*base), ref->GetFormID());
+        session.sendItemDropped({ *name, *base, change.count, { location.x, location.y, location.z } });
+    }
+
+    void WorldSync::applyRemote(const net::ItemDropped& dropped)
+    {
+        if (CopiedRefs::get().hasCopyOf(dropped.item)) {
+            return;
+        }
+        const auto player = game::getPlayer();
+        const auto form = forms::lookup(dropped.base);
+        if (!player || !form || !form->As<RE::TESBoundObject>()) {
+            logger::info("WorldSync: the other player dropped {}, which this game doesn't have", describe(dropped.base));
+            return;
+        }
+        auto position = RE::NiPoint3{ dropped.pos.x, dropped.pos.y, dropped.pos.z };
+        auto angle = RE::NiPoint3{ 0.0f, 0.0f, 0.0f };
+        const auto handle = RE::ScriptUtil::PlaceAtMeFunctionBase(player, static_cast<RE::TESObject*>(form), dropped.count, position, angle, 1.0f, false, false);
+        const auto ref = handle.get();
+        if (!ref) {
+            logger::info("WorldSync: placing the other player's dropped {} failed", describe(dropped.base));
+            return;
+        }
+        // placed at the player by some kinds of item: put it where it fell
+        run(std::format("{:08X}.SetPos X {:.2f}", ref->GetFormID(), dropped.pos.x));
+        run(std::format("{:08X}.SetPos Y {:.2f}", ref->GetFormID(), dropped.pos.y));
+        run(std::format("{:08X}.SetPos Z {:.2f}", ref->GetFormID(), dropped.pos.z + 10.0f));
+        CopiedRefs::get().add(dropped.item.localId, ref->GetFormID());
+        logger::info("WorldSync: the other player dropped {} of {}, placed as {:08X}", dropped.count, describe(dropped.base), ref->GetFormID());
     }
 
     void WorldSync::applyRemote(const net::RefPickedUp& picked)
     {
-        const auto object = forms::lookupLoadedRef(picked.ref);
+        const auto object = CopiedRefs::get().resolve(picked.ref);
         if (!object || object->IsDisabled()) {
             return;
         }
         logger::info("WorldSync: {} picked up by the other player", describe(picked.ref));
-        run(std::format("{:08X}.Disable", object->GetFormID()));
+        const auto id = object->GetFormID();
+        run(std::format("{:08X}.Disable", id));
+        // a dropped item, made as the game ran, goes for good
+        if ((id >> 24) == 0xFF) {
+            run(std::format("{:08X}.MarkForDelete", id));
+        }
+        CopiedRefs::get().forget(id);
     }
 
     void WorldSync::applyRemote(const net::ContainerItems& items)

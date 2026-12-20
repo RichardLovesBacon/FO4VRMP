@@ -300,6 +300,19 @@ namespace fo4vrmp::net
                     for (std::size_t i = 0; i < count; ++i) {
                         writeFormRef(w, p.items[i]);
                     }
+                } else if constexpr (std::is_same_v<T, ItemDropped>) {
+                    writeHeader(w, PacketType::ItemDropped);
+                    writeFormRef(w, p.item);
+                    writeFormRef(w, p.base);
+                    w.u32(static_cast<std::uint32_t>(p.count));
+                    w.vec3(p.pos);
+                } else if constexpr (std::is_same_v<T, WorldClock>) {
+                    writeHeader(w, PacketType::WorldClock);
+                    w.f32(p.gameHour);
+                    w.u8(p.weather ? 1 : 0);
+                    if (p.weather) {
+                        writeFormRef(w, *p.weather);
+                    }
                 } else if constexpr (std::is_same_v<T, PlayerFired>) {
                     writeHeader(w, PacketType::PlayerFired);
                     w.u8(p.shots);
@@ -483,6 +496,37 @@ namespace fo4vrmp::net
                 }
             }
             if (!r.ok() || r.remaining() != 0) {
+                return std::nullopt;
+            }
+            return x;
+        }
+        case PacketType::ItemDropped: {
+            ItemDropped x;
+            if (!readFormRef(r, x.item) || !readFormRef(r, x.base)) {
+                return std::nullopt;
+            }
+            x.count = static_cast<std::int32_t>(r.u32());
+            x.pos = r.vec3();
+            if (!r.ok() || r.remaining() != 0 || x.count <= 0 || !isFinite(x.pos)) {
+                return std::nullopt;
+            }
+            return x;
+        }
+        case PacketType::WorldClock: {
+            WorldClock x;
+            x.gameHour = r.f32();
+            const std::uint8_t hasWeather = r.u8();
+            if (!r.ok() || hasWeather > 1 || !std::isfinite(x.gameHour) || x.gameHour < 0.0f || x.gameHour > 24.0f) {
+                return std::nullopt;
+            }
+            if (hasWeather) {
+                FormRef weather;
+                if (!readFormRef(r, weather)) {
+                    return std::nullopt;
+                }
+                x.weather = weather;
+            }
+            if (r.remaining() != 0) {
                 return std::nullopt;
             }
             return x;

@@ -129,6 +129,16 @@ TEST_CASE("Session: host and join link up, trade names and poses, and see the ot
     REQUIRE(*find<PlayerGear>(joinEvents) == gear);
     REQUIRE(*find<PlayerFired>(joinEvents) == PlayerFired{ 2 });
 
+    const ItemDropped dropped{ { std::string(BUILT_BY_SENDER), 0xFF000ABC }, { "Fallout4.esm", 0x59B02 }, 3, { 1.0f, 2.0f, 3.0f } };
+    const WorldClock clock{ 13.5f, FormRef{ "Fallout4.esm", 0x1F0EA } };
+    host.sendItemDropped(dropped);
+    host.sendWorldClock(clock);
+    REQUIRE(pumpUntil(host, join, hostEvents, joinEvents, [&] {
+        return find<WorldClock>(joinEvents) != nullptr;
+    }));
+    REQUIRE(*find<ItemDropped>(joinEvents) == dropped);
+    REQUIRE(*find<WorldClock>(joinEvents) == clock);
+
     join.stop();
     REQUIRE_FALSE(join.isRunning());
     REQUIRE(pumpUntil(host, join, hostEvents, joinEvents, [&] {

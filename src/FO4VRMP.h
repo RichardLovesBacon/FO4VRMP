@@ -5,6 +5,7 @@
 #include "core/game/CoSave.h"
 #include "game/ActorSync.h"
 #include "game/BuildSync.h"
+#include "game/ClockSync.h"
 #include "game/EnemySync.h"
 #include "game/GearSync.h"
 #include "game/RemoteAvatar.h"
@@ -63,6 +64,7 @@ namespace fo4vrmp
         WorldSync _world;
         BuildSync _building;
         GearSync _gear;
+        ClockSync _clock;
 
         LinkSettings _link;
         std::string _peerName;

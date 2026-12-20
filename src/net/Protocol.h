@@ -17,7 +17,7 @@
 namespace fo4vrmp::net
 {
     inline constexpr std::uint32_t PROTOCOL_MAGIC = 0x504D5646; // "FVMP" read as little-endian
-    inline constexpr std::uint8_t PROTOCOL_VERSION = 6;
+    inline constexpr std::uint8_t PROTOCOL_VERSION = 7;
     inline constexpr std::size_t MAX_NAME_LENGTH = 32;
     inline constexpr std::size_t MAX_PLUGIN_LENGTH = 255;
     inline constexpr std::size_t MAX_ACTOR_STATES = 32; // per packet: about 1.3 KB, under one UDP datagram
@@ -42,6 +42,8 @@ namespace fo4vrmp::net
         BuildRemoved = 15, // reliable: the sender scrapped or stored something at a workshop
         PlayerGear = 16, // reliable, on a change: what the sender's player wears and holds
         PlayerFired = 17, // reliable: the sender's player fired their weapon
+        ItemDropped = 18, // reliable: the sender's player dropped an item on the ground
+        WorldClock = 19, // reliable, from the host every few seconds: its time of day and weather
     };
 
     struct Hello
@@ -251,8 +253,29 @@ namespace fo4vrmp::net
         friend bool operator==(const PlayerFired&, const PlayerFired&) = default;
     };
 
+    // The sender's player dropped `count` of `base` on the ground at `pos`: `item` is the new reference's name there
+    // (BUILT_BY_SENDER), which picking it up names
+    struct ItemDropped
+    {
+        FormRef item;
+        FormRef base;
+        std::int32_t count = 1;
+        Vec3 pos;
+
+        friend bool operator==(const ItemDropped&, const ItemDropped&) = default;
+    };
+
+    // The host's time of day (its GameHour global, 0 to 24) and its weather, when it has one from a plugin
+    struct WorldClock
+    {
+        float gameHour = 0.0f;
+        std::optional<FormRef> weather;
+
+        friend bool operator==(const WorldClock&, const WorldClock&) = default;
+    };
+
     using Packet = std::variant<Hello, PoseFrame, Bye, ActorDamage, ActorKilled, RefPickedUp, ContainerItems, RefActivated, RefUnlocked, ActorStates, ActorSpawned, PlayerDamage,
-        BuildPlaced, BuildMoved, BuildRemoved, PlayerGear, PlayerFired>;
+        BuildPlaced, BuildMoved, BuildRemoved, PlayerGear, PlayerFired, ItemDropped, WorldClock>;
 
     std::vector<std::uint8_t> encode(const Packet& packet);
 
