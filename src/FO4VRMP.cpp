@@ -1,6 +1,8 @@
 #include "FO4VRMP.h"
 
 #include <chrono>
+#include <cstring>
+#include <span>
 #include <format>
 
 #include "core/common/CallSiteHook.h"
@@ -113,6 +115,9 @@ namespace fo4vrmp
     {
         game::showNotification(std::format("FO4VR Multiplayer {} loaded", Version::NAME));
         _world.registerSinks();
+        if (g_config.shareBuilding) {
+            _building.registerSinks();
+        }
     }
 
     void FO4VRMP::onGameSessionLoaded()
@@ -125,6 +130,7 @@ namespace fo4vrmp
         _actors.forget();
         _nextStraySweepMs = 0;
         _world.clear();
+        _building.clearQueue();
         _localSpaceId.reset();
     }
 
@@ -133,6 +139,8 @@ namespace fo4vrmp
         // while the old world is still there, so the character and copies aren't left in it
         _avatar.despawn();
         _actors.release();
+        // the loaded save's co-save gives the copies of the other player's building back
+        _building.clear();
     }
 
     void FO4VRMP::onFrameUpdate()
@@ -159,6 +167,11 @@ namespace fo4vrmp
             } else {
                 _actors.updateJoin(now, _localSpaceId, _avatar.getActor());
             }
+        }
+        if (g_config.shareBuilding && _session.isConnected()) {
+            _building.update(_session);
+        } else {
+            _building.clearQueue();
         }
         if (g_config.shareWorld && _session.isConnected()) {
             _world.update(_session, now);
@@ -226,6 +239,46 @@ namespace fo4vrmp
             _actors.release();
         } else {
             _actors.forget();
+        }
+    }
+
+    namespace
+    {
+        // The co-save record of the copies of the other player's building: pairs of their form ID and this game's
+        constexpr std::uint32_t BUILD_COPIES_RECORD = game::coSaveTag("BLDC");
+        constexpr std::uint32_t BUILD_COPIES_VERSION = 1;
+    }
+
+    void FO4VRMP::onCoSaveWrite(const game::CoSaveWriter& writer)
+    {
+        std::vector<std::uint32_t> flat;
+        for (const auto& [remoteId, localId] : _building.copies()) {
+            flat.push_back(remoteId);
+            flat.push_back(localId);
+        }
+        if (!flat.empty()) {
+            writer.write(BUILD_COPIES_RECORD, BUILD_COPIES_VERSION, std::as_bytes(std::span(flat)));
+        }
+    }
+
+    void FO4VRMP::onCoSaveRead(const game::CoSaveReader& reader)
+    {
+        while (const auto record = reader.next()) {
+            if (record->type != BUILD_COPIES_RECORD || record->version != BUILD_COPIES_VERSION || record->data.size() % 8 != 0) {
+                continue;
+            }
+            int kept = 0;
+            for (std::size_t at = 0; at + 8 <= record->data.size(); at += 8) {
+                std::uint32_t remoteId = 0;
+                std::uint32_t localId = 0;
+                std::memcpy(&remoteId, record->data.data() + at, 4);
+                std::memcpy(&localId, record->data.data() + at + 4, 4);
+                if (const auto resolved = reader.resolveFormID(localId)) {
+                    _building.addCopy(remoteId, *resolved);
+                    ++kept;
+                }
+            }
+            logger::info("BuildSync: {} copies of the other player's building known from the save", kept);
         }
     }
 
@@ -311,6 +364,18 @@ namespace fo4vrmp
             } else if (const auto* hurt = std::get_if<net::PlayerDamage>(&event)) {
                 if (g_config.shareEnemies && game::isPlayerLoaded() && _link.mode == Mode::Join) {
                     ActorSync::applyRemote(*hurt);
+                }
+            } else if (const auto* built = std::get_if<net::BuildPlaced>(&event)) {
+                if (g_config.shareBuilding && game::isPlayerLoaded()) {
+                    _building.applyRemote(*built);
+                }
+            } else if (const auto* moved = std::get_if<net::BuildMoved>(&event)) {
+                if (g_config.shareBuilding && game::isPlayerLoaded()) {
+                    _building.applyRemote(*moved);
+                }
+            } else if (const auto* scrapped = std::get_if<net::BuildRemoved>(&event)) {
+                if (g_config.shareBuilding && game::isPlayerLoaded()) {
+                    _building.applyRemote(*scrapped);
                 }
             } else if (g_config.shareWorld && game::isPlayerLoaded()) {
                 applyWorldEvent(event, now);

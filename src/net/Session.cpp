@@ -242,6 +242,21 @@ namespace fo4vrmp::net
         sendReliable(damage);
     }
 
+    void Session::sendBuild(const BuildPlaced& placed)
+    {
+        sendReliable(placed);
+    }
+
+    void Session::sendBuild(const BuildMoved& moved)
+    {
+        sendReliable(moved);
+    }
+
+    void Session::sendBuild(const BuildRemoved& removed)
+    {
+        sendReliable(removed);
+    }
+
     void Session::sendActorDamage(const ActorDamage& damage)
     {
         sendReliable(damage);

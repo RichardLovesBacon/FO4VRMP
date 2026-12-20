@@ -340,3 +340,28 @@ TEST_CASE("Protocol: player damage survives encode and decode, and must be a pos
     REQUIRE_FALSE(decodeBytes(encode(PlayerDamage{ -1.0f })));
     REQUIRE_FALSE(decodeBytes(encode(PlayerDamage{ std::numeric_limits<float>::quiet_NaN() })));
 }
+
+TEST_CASE("Protocol: build packets survive encode and decode, and need finite places")
+{
+    const BuildPlaced placed{ { std::string(BUILT_BY_SENDER), 0xFF001234 }, { "Fallout4.esm", 0x1F2A3 }, { 10.0f, -20.0f, 30.5f }, { 0.0f, 0.0f, 1.5f } };
+    const auto bytes = encode(placed);
+    REQUIRE(bytes[5] == static_cast<std::uint8_t>(PacketType::BuildPlaced));
+    REQUIRE(std::get<BuildPlaced>(*decodeBytes(bytes)) == placed);
+
+    const BuildMoved moved{ { std::string(BUILT_BY_RECEIVER), 0xFF000042 }, { 1.0f, 2.0f, 3.0f }, { 0.1f, 0.2f, 0.3f } };
+    REQUIRE(std::get<BuildMoved>(*decodeBytes(encode(moved))) == moved);
+
+    const BuildRemoved removed{ { "Fallout4.esm", 0x5555 } };
+    REQUIRE(std::get<BuildRemoved>(*decodeBytes(encode(removed))) == removed);
+
+    auto badPlaced = placed;
+    badPlaced.angle.z = std::numeric_limits<float>::infinity();
+    REQUIRE_FALSE(decodeBytes(encode(badPlaced)));
+    auto badMoved = moved;
+    badMoved.pos.x = std::numeric_limits<float>::quiet_NaN();
+    REQUIRE_FALSE(decodeBytes(encode(badMoved)));
+
+    auto cut = encode(moved);
+    cut.pop_back();
+    REQUIRE_FALSE(decodeBytes(cut));
+}

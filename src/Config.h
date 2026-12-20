@@ -37,6 +37,7 @@ namespace fo4vrmp
         float mirrorDistance = 140.0f;
         bool shareEnemies = true;
         bool shareWorld = true;
+        bool shareBuilding = true;
 
     protected:
         virtual void loadConfigInternal(const toml::table& config) override;

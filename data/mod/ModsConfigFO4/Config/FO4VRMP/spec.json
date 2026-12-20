@@ -220,6 +220,16 @@
         {
           "type": "switcher",
           "valueType": "bool",
+          "text": "Share building",
+          "help": "What you build, move or scrap at a workshop is built, moved or scrapped in the other player's game. Read at game start.",
+          "default": true,
+          "storage": {
+            "path": ["FO4VRMP", "bShareBuilding"]
+          }
+        },
+        {
+          "type": "switcher",
+          "valueType": "bool",
           "text": "Head and arms follow",
           "help": "Move the other player's head and arms with their headset and controllers.",
           "default": true,

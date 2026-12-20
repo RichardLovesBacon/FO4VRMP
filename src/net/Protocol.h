@@ -36,6 +36,9 @@ namespace fo4vrmp::net
         ActorStates = 10, // unreliable, from the host 10 times a second: where the actors around it are and how they move
         ActorSpawned = 11, // reliable, from the host: an actor its game made as it ran, for the other game to copy
         PlayerDamage = 12, // reliable, from the host: the other player's character there was hurt
+        BuildPlaced = 13, // reliable: the sender built something at a workshop
+        BuildMoved = 14, // reliable: the sender moved something at a workshop
+        BuildRemoved = 15, // reliable: the sender scrapped or stored something at a workshop
     };
 
     struct Hello
@@ -187,7 +190,44 @@ namespace fo4vrmp::net
         friend bool operator==(const PlayerDamage&, const PlayerDamage&) = default;
     };
 
-    using Packet = std::variant<Hello, PoseFrame, Bye, ActorDamage, ActorKilled, RefPickedUp, ContainerItems, RefActivated, RefUnlocked, ActorStates, ActorSpawned, PlayerDamage>;
+    // Names for what players build, which the other game has only as its own copy. The sender names something it
+    // built by its own form ID (BUILT_BY_SENDER), and a copy of something the receiver built by the receiver's form
+    // ID (BUILT_BY_RECEIVER). Things that came with a plugin are named by plugin as ever.
+    inline constexpr std::string_view BUILT_BY_SENDER = "#sender";
+    inline constexpr std::string_view BUILT_BY_RECEIVER = "#receiver";
+
+    // The sender built `item` (its name, BUILT_BY_SENDER) from `base` at `pos`, turned by `angle` (radians, as the
+    // game's reference angles)
+    struct BuildPlaced
+    {
+        FormRef item;
+        FormRef base;
+        Vec3 pos;
+        Vec3 angle;
+
+        friend bool operator==(const BuildPlaced&, const BuildPlaced&) = default;
+    };
+
+    // The sender moved `item` to `pos`, turned by `angle`
+    struct BuildMoved
+    {
+        FormRef item;
+        Vec3 pos;
+        Vec3 angle;
+
+        friend bool operator==(const BuildMoved&, const BuildMoved&) = default;
+    };
+
+    // The sender scrapped or stored `ref`
+    struct BuildRemoved
+    {
+        FormRef ref;
+
+        friend bool operator==(const BuildRemoved&, const BuildRemoved&) = default;
+    };
+
+    using Packet = std::variant<Hello, PoseFrame, Bye, ActorDamage, ActorKilled, RefPickedUp, ContainerItems, RefActivated, RefUnlocked, ActorStates, ActorSpawned, PlayerDamage,
+        BuildPlaced, BuildMoved, BuildRemoved>;
 
     std::vector<std::uint8_t> encode(const Packet& packet);
 

@@ -107,6 +107,19 @@ TEST_CASE("Session: host and join link up, trade names and poses, and see the ot
     REQUIRE(*find<ActorSpawned>(joinEvents) == spawned);
     REQUIRE(*find<PlayerDamage>(joinEvents) == PlayerDamage{ 7.5f });
 
+    const BuildPlaced placed{ { std::string(BUILT_BY_SENDER), 0xFF000900 }, { "Fallout4.esm", 0x1234 }, { 1.0f, 2.0f, 3.0f }, { 0.0f, 0.0f, 0.5f } };
+    const BuildMoved moved{ { std::string(BUILT_BY_RECEIVER), 0xFF000901 }, { 4.0f, 5.0f, 6.0f }, { 0.0f, 0.0f, 1.0f } };
+    const BuildRemoved removed{ { "Fallout4.esm", 0x4321 } };
+    join.sendBuild(placed);
+    join.sendBuild(moved);
+    join.sendBuild(removed);
+    REQUIRE(pumpUntil(host, join, hostEvents, joinEvents, [&] {
+        return find<BuildRemoved>(hostEvents) != nullptr;
+    }));
+    REQUIRE(*find<BuildPlaced>(hostEvents) == placed);
+    REQUIRE(*find<BuildMoved>(hostEvents) == moved);
+    REQUIRE(*find<BuildRemoved>(hostEvents) == removed);
+
     join.stop();
     REQUIRE_FALSE(join.isRunning());
     REQUIRE(pumpUntil(host, join, hostEvents, joinEvents, [&] {

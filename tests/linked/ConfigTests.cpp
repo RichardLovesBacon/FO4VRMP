@@ -24,4 +24,5 @@ TEST_CASE("Config: the shipped config loads with its values")
     CHECK(f4cf::common::fEqual(config.mirrorDistance, 140.0f));
     CHECK(config.shareEnemies);
     CHECK(config.shareWorld);
+    CHECK(config.shareBuilding);
 }

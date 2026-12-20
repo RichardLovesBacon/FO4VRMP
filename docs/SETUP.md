@@ -162,6 +162,19 @@ as the game sends any: if those lines are missing, the mod doesn't hear the game
 The log shows `WorldSync:` lines for each, on both sides ("picked up", "took", "used door", "unlocked", and "by the
 other player" on the receiving side). With fakepeer, the host sees fakepeer print each one.
 
+### Step 7: shared building
+
+At a settlement, one of you opens the workshop and builds something (a wall, a bed, a turret), moves something, then
+scraps or stores something. The other player should see each appear, move and go. Both of you can build.
+
+The log says "BuildSync: listening for things built at workshops" at game start, and lines for each "built", "moved",
+"scrapped" (and "by the other player" on the receiving side, with "placed as ..."). If it says the game's Address
+Library has no workshop event, building can't be heard in VR: send the log. If the game won't start after this
+update, set `bShareBuilding = false` in `FO4VRMP.toml` and tell me.
+
+Copies are remembered in the save (the `.f4se` file beside the `.fos`), so after both of you load your saves, moving or
+scrapping something built before still reaches the other game.
+
 ## Known limits
 
 - Quests, loot and the rest of the world stay each player's own. The joining player's characters follow the host's,
@@ -169,8 +182,11 @@ other player" on the receiving side). With fakepeer, the host sees fakepeer prin
   game an enemy walks with its weapon but may not show its swing or shot. Both players need the same plugins and the
   same save.
 - The world is shared only through what the player does: picking up, containers, doors, locks. Items dropped on the
-  ground aren't shared (the drop makes a new object the other game doesn't have), nor are workbenches' build mode,
-  terminals, or anything a quest changes. Items moved in a workbench's inventory are, as it is a container.
+  ground aren't shared (the drop makes a new object the other game doesn't have), nor are terminals, or anything a
+  quest changes.
+- Building is shared as placed objects: something the other player built isn't part of your settlement, so it doesn't
+  count for its food, water, beds or defense, its power wires don't carry over, and the components came only out of
+  the builder's workbench. Items moved in a workbench's inventory are, as it is a container.
 - The other player looks like your own character (the NPC is a copy of the player's base form). `sAvatarPlugin` and
   `iAvatarFormID` can point at any other NPC.
 - Their character is placed in your world, so a save made while they're linked may keep a copy of it; the mod removes

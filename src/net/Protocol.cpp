@@ -277,6 +277,20 @@ namespace fo4vrmp::net
                 } else if constexpr (std::is_same_v<T, PlayerDamage>) {
                     writeHeader(w, PacketType::PlayerDamage);
                     w.f32(p.amount);
+                } else if constexpr (std::is_same_v<T, BuildPlaced>) {
+                    writeHeader(w, PacketType::BuildPlaced);
+                    writeFormRef(w, p.item);
+                    writeFormRef(w, p.base);
+                    w.vec3(p.pos);
+                    w.vec3(p.angle);
+                } else if constexpr (std::is_same_v<T, BuildMoved>) {
+                    writeHeader(w, PacketType::BuildMoved);
+                    writeFormRef(w, p.item);
+                    w.vec3(p.pos);
+                    w.vec3(p.angle);
+                } else if constexpr (std::is_same_v<T, BuildRemoved>) {
+                    writeHeader(w, PacketType::BuildRemoved);
+                    writeFormRef(w, p.ref);
                 } else {
                     static_assert(std::is_same_v<T, Bye>);
                     writeHeader(w, PacketType::Bye);
@@ -415,6 +429,32 @@ namespace fo4vrmp::net
             }
             return x;
         }
+        case PacketType::BuildPlaced: {
+            BuildPlaced x;
+            if (!readFormRef(r, x.item) || !readFormRef(r, x.base)) {
+                return std::nullopt;
+            }
+            x.pos = r.vec3();
+            x.angle = r.vec3();
+            if (!r.ok() || r.remaining() != 0 || !isFinite(x.pos) || !isFinite(x.angle)) {
+                return std::nullopt;
+            }
+            return x;
+        }
+        case PacketType::BuildMoved: {
+            BuildMoved x;
+            if (!readFormRef(r, x.item)) {
+                return std::nullopt;
+            }
+            x.pos = r.vec3();
+            x.angle = r.vec3();
+            if (!r.ok() || r.remaining() != 0 || !isFinite(x.pos) || !isFinite(x.angle)) {
+                return std::nullopt;
+            }
+            return x;
+        }
+        case PacketType::BuildRemoved:
+            return decodeRefOnly<BuildRemoved>(r);
         case PacketType::Bye:
             if (r.remaining() != 0) {
                 return std::nullopt;

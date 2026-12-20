@@ -39,5 +39,6 @@ namespace fo4vrmp
         mirrorDistance = section["fMirrorDistance"].value_or(140.0f);
         shareEnemies = section["bShareEnemies"].value_or(true);
         shareWorld = section["bShareWorld"].value_or(true);
+        shareBuilding = section["bShareBuilding"].value_or(true);
     }
 }

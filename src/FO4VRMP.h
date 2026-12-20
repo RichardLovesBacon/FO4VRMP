@@ -2,7 +2,9 @@
 
 #include "Config.h"
 #include "core/ModBase.h"
+#include "core/game/CoSave.h"
 #include "game/ActorSync.h"
+#include "game/BuildSync.h"
 #include "game/EnemySync.h"
 #include "game/RemoteAvatar.h"
 #include "game/WorldSync.h"
@@ -15,7 +17,7 @@ namespace fo4vrmp
     {
     public:
         FO4VRMP()
-            : ModBase(Version::PROJECT, Version::NAME, &g_config, { .trampolineAllocationSize = 64, .setupMainGameLoop = true })
+            : ModBase(Version::PROJECT, Version::NAME, &g_config, { .trampolineAllocationSize = 64, .setupMainGameLoop = true, .coSaveId = game::coSaveTag("FVMP") })
         {}
 
         // Called by the bone tree hook, after the game's animation update of the frame
@@ -27,6 +29,8 @@ namespace fo4vrmp
         virtual void onGameSessionLoaded() override;
         virtual void onGameSessionUnloading() override;
         virtual void onFrameUpdate() override;
+        virtual void onCoSaveWrite(const game::CoSaveWriter& writer) override;
+        virtual void onCoSaveRead(const game::CoSaveReader& reader) override;
 
     private:
         // the settings the running link was started with, to see when the config changes them
@@ -56,6 +60,7 @@ namespace fo4vrmp
         EnemySync _enemies;
         ActorSync _actors;
         WorldSync _world;
+        BuildSync _building;
 
         LinkSettings _link;
         std::string _peerName;
