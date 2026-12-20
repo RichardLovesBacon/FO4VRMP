@@ -250,6 +250,16 @@ namespace fo4vrmp::net
                 } else if constexpr (std::is_same_v<T, RefUnlocked>) {
                     writeHeader(w, PacketType::RefUnlocked);
                     writeFormRef(w, p.ref);
+                } else if constexpr (std::is_same_v<T, ActorPositions>) {
+                    writeHeader(w, PacketType::ActorPositions);
+                    w.u32(p.spaceId);
+                    const std::size_t count = std::min(p.actors.size(), MAX_ACTOR_POSITIONS);
+                    w.u8(static_cast<std::uint8_t>(count));
+                    for (std::size_t i = 0; i < count; ++i) {
+                        writeFormRef(w, p.actors[i].ref);
+                        w.vec3(p.actors[i].pos);
+                        w.f32(p.actors[i].heading);
+                    }
                 } else {
                     static_assert(std::is_same_v<T, Bye>);
                     writeHeader(w, PacketType::Bye);
@@ -341,6 +351,29 @@ namespace fo4vrmp::net
             return decodeRefOnly<RefActivated>(r);
         case PacketType::RefUnlocked:
             return decodeRefOnly<RefUnlocked>(r);
+        case PacketType::ActorPositions: {
+            ActorPositions x;
+            x.spaceId = r.u32();
+            const std::size_t count = r.u8();
+            if (!r.ok() || count > MAX_ACTOR_POSITIONS) {
+                return std::nullopt;
+            }
+            x.actors.resize(count);
+            for (auto& actor : x.actors) {
+                if (!readFormRef(r, actor.ref)) {
+                    return std::nullopt;
+                }
+                actor.pos = r.vec3();
+                actor.heading = r.f32();
+                if (!std::isfinite(actor.pos.x) || !std::isfinite(actor.pos.y) || !std::isfinite(actor.pos.z) || !std::isfinite(actor.heading)) {
+                    return std::nullopt;
+                }
+            }
+            if (!r.ok() || r.remaining() != 0) {
+                return std::nullopt;
+            }
+            return x;
+        }
         case PacketType::Bye:
             if (r.remaining() != 0) {
                 return std::nullopt;

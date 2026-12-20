@@ -16,9 +16,10 @@
 namespace fo4vrmp::net
 {
     inline constexpr std::uint32_t PROTOCOL_MAGIC = 0x504D5646; // "FVMP" read as little-endian
-    inline constexpr std::uint8_t PROTOCOL_VERSION = 3;
+    inline constexpr std::uint8_t PROTOCOL_VERSION = 4;
     inline constexpr std::size_t MAX_NAME_LENGTH = 32;
     inline constexpr std::size_t MAX_PLUGIN_LENGTH = 255;
+    inline constexpr std::size_t MAX_ACTOR_POSITIONS = 32; // per packet: about 1 KB, under one UDP datagram
 
     enum class PacketType : std::uint8_t
     {
@@ -31,6 +32,7 @@ namespace fo4vrmp::net
         ContainerItems = 7, // reliable: the sender's player took items from a container or put them in
         RefActivated = 8, // reliable: the sender's player opened or closed a door
         RefUnlocked = 9, // reliable: the sender's player unlocked a door or container
+        ActorPositions = 10, // unreliable, from the host a few times a second: where the actors around it are
     };
 
     struct Hello
@@ -125,7 +127,26 @@ namespace fo4vrmp::net
         friend bool operator==(const RefUnlocked&, const RefUnlocked&) = default;
     };
 
-    using Packet = std::variant<Hello, PoseFrame, Bye, ActorDamage, ActorKilled, RefPickedUp, ContainerItems, RefActivated, RefUnlocked>;
+    // One actor's place in the sender's game
+    struct ActorPosition
+    {
+        FormRef ref;
+        Vec3 pos; // its feet
+        float heading = 0.0f; // the game's angle.z, in radians
+
+        friend bool operator==(const ActorPosition&, const ActorPosition&) = default;
+    };
+
+    // Where the actors around the host are, in `spaceId` (as PoseFrame's), up to MAX_ACTOR_POSITIONS of them a packet
+    struct ActorPositions
+    {
+        std::uint32_t spaceId = 0;
+        std::vector<ActorPosition> actors;
+
+        friend bool operator==(const ActorPositions&, const ActorPositions&) = default;
+    };
+
+    using Packet = std::variant<Hello, PoseFrame, Bye, ActorDamage, ActorKilled, RefPickedUp, ContainerItems, RefActivated, RefUnlocked, ActorPositions>;
 
     std::vector<std::uint8_t> encode(const Packet& packet);
 

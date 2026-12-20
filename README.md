@@ -17,6 +17,8 @@ Built on the [FO4 Common Framework](https://github.com/ArthurHub/FO4-CommonFrame
 - Movement smoothed over a short delay, so late or lost packets don't make them jitter
 - Their character shows only while you're in the same interior cell or the same worldspace
 - Shared enemy damage and deaths: an enemy you hurt or kill is hurt or killed in the other player's game too
+- Characters kept where the host has them: one that drifts more than about 2 m in the joining player's game is moved
+  back to the host's place
 - Shared world changes: items picked up, items taken from or put in containers, doors, harvested plants and picked locks
 - A mirror test, and a `fakepeer` tool that plays a second player, for testing with one headset
 

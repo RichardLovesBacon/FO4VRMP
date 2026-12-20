@@ -55,8 +55,10 @@ namespace fo4vrmp::net
         };
 
         // The other player's game reports what happened to actors (ActorDamage, ActorKilled) and what its player did to
-        // the world (RefPickedUp, ContainerItems, RefActivated, RefUnlocked)
-        using Event = std::variant<Connected, Disconnected, PoseReceived, VersionMismatch, ActorDamage, ActorKilled, RefPickedUp, ContainerItems, RefActivated, RefUnlocked>;
+        // the world (RefPickedUp, ContainerItems, RefActivated, RefUnlocked), and where the host's actors are
+        // (ActorPositions)
+        using Event = std::variant<Connected, Disconnected, PoseReceived, VersionMismatch, ActorDamage, ActorKilled, RefPickedUp, ContainerItems, RefActivated, RefUnlocked,
+            ActorPositions>;
 
         Session();
         ~Session();
@@ -75,6 +77,9 @@ namespace fo4vrmp::net
 
         // Sends our pose, unreliably: a lost one is replaced by the next. Does nothing while not connected.
         void sendPose(const PoseFrame& frame);
+
+        // Sends where the actors around the host are, unreliably: a lost packet is replaced by the next
+        void sendActorPositions(const ActorPositions& positions);
 
         // Sends what happened to an actor or the world, reliably and in order: one of the packets an Event can carry,
         // from ActorDamage on. Does nothing while not connected.

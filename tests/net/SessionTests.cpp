@@ -95,6 +95,13 @@ TEST_CASE("Session: host and join link up, trade names and poses, and see the ot
     REQUIRE(*find<RefActivated>(hostEvents) == door);
     REQUIRE(*find<RefUnlocked>(hostEvents) == unlocked);
 
+    ActorPositions positions{ 0x3C, { { { "Fallout4.esm", 0x66 }, { 1.0f, 2.0f, 3.0f }, 0.25f } } };
+    host.sendActorPositions(positions);
+    REQUIRE(pumpUntil(host, join, hostEvents, joinEvents, [&] {
+        return find<ActorPositions>(joinEvents) != nullptr;
+    }));
+    REQUIRE(*find<ActorPositions>(joinEvents) == positions);
+
     join.stop();
     REQUIRE_FALSE(join.isRunning());
     REQUIRE(pumpUntil(host, join, hostEvents, joinEvents, [&] {

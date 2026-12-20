@@ -14,6 +14,9 @@ namespace fo4vrmp
         constexpr RE::TESFormID HEALTH_AV_FORM_ID = 0x000002D4;
         // more actors than this in the high process list means it isn't read right: don't trust it
         constexpr std::uint32_t MAX_HIGH_ACTORS = 1000;
+        // how often the host sends where its actors are
+        constexpr std::uint64_t POSITIONS_INTERVAL_MS = 200;
+        constexpr float RADIANS_TO_DEGREES = 57.2957795f;
 
         const RE::ActorValueInfo* healthAV()
         {
@@ -31,7 +34,7 @@ namespace fo4vrmp
         using forms::describe;
     }
 
-    void EnemySync::update(net::Session& session, const std::uint64_t nowMs)
+    void EnemySync::update(net::Session& session, const std::uint64_t nowMs, const std::optional<std::uint32_t> hostSpaceId)
     {
         const auto health = healthAV();
         const auto processLists = RE::ProcessLists::GetSingleton();
@@ -45,6 +48,8 @@ namespace fo4vrmp
             return;
         }
         int unshared = 0;
+        const bool sendPositions = hostSpaceId && nowMs >= _nextPositionsMs;
+        std::vector<net::ActorPosition> positions;
         for (const auto& handle : handles) {
             const auto actorPtr = handle.get();
             const auto actor = actorPtr.get();
@@ -62,6 +67,10 @@ namespace fo4vrmp
 
             const float now = actor->GetActorValue(*health);
             const bool dead = actor->IsDead(false);
+            if (sendPositions && !dead) {
+                const auto& location = actor->data.location;
+                positions.push_back({ *ref, { location.x, location.y, location.z }, actor->data.angle.z });
+            }
             for (const auto& report : _health.observe(actor->GetFormID(), now, dead, nowMs)) {
                 if (const auto* damage = std::get_if<net::SharedHealth::Damage>(&report)) {
                     logger::debug("EnemySync: {} lost {:.1f} health here", describe(*ref), damage->amount);
@@ -74,23 +83,31 @@ namespace fo4vrmp
             }
         }
 
+        if (sendPositions) {
+            _nextPositionsMs = nowMs + POSITIONS_INTERVAL_MS;
+            for (std::size_t first = 0; first < positions.size(); first += net::MAX_ACTOR_POSITIONS) {
+                net::ActorPositions packet{ *hostSpaceId, {} };
+                const auto last = std::min(positions.size(), first + net::MAX_ACTOR_POSITIONS);
+                packet.actors.assign(positions.begin() + static_cast<std::ptrdiff_t>(first), positions.begin() + static_cast<std::ptrdiff_t>(last));
+                session.sendActorPositions(packet);
+            }
+        }
+
         if (nowMs >= _nextPruneMs) {
             _nextPruneMs = nowMs + 5000;
             _health.prune(nowMs);
+            _drift.prune(nowMs);
         }
         if (nowMs >= _nextSummaryMs) {
             _nextSummaryMs = nowMs + 30000;
-            if (_sent || _applied || unshared) {
-                logger::info(
-                    "EnemySync: {} reports sent and {} applied in the last 30 s; {} actors tracked; {} living actors near you were spawned by "
-                    "this game and aren't shared",
-                    _sent,
-                    _applied,
-                    _health.size(),
-                    unshared);
+            if (_sent || _applied || _moved || unshared) {
+                logger::info("EnemySync: {} reports sent and {} applied, {} actors moved to the host's place in the last 30 s; {} actors tracked; {} living "
+                             "actors near you were spawned by this game and aren't shared",
+                    _sent, _applied, _moved, _health.size(), unshared);
             }
             _sent = 0;
             _applied = 0;
+            _moved = 0;
         }
     }
 
@@ -122,9 +139,38 @@ namespace fo4vrmp
         ++_applied;
     }
 
+    /**
+     * Moves an actor with the console's SetPosition and SetAngle, which also move its character controller, so its
+     * own movement goes on from the new place. Dead actors are left where they fell.
+     */
+    void EnemySync::applyRemote(const net::ActorPositions& positions, const std::optional<std::uint32_t> localSpaceId, const std::uint64_t nowMs)
+    {
+        if (!localSpaceId || *localSpaceId != positions.spaceId) {
+            return;
+        }
+        for (const auto& remote : positions.actors) {
+            const auto actor = findLoaded(remote.ref);
+            if (!actor || actor->IsDead(false)) {
+                continue;
+            }
+            const auto& location = actor->data.location;
+            if (!_drift.shouldMove(actor->GetFormID(), { location.x, location.y, location.z }, remote.pos, nowMs)) {
+                continue;
+            }
+            logger::debug("EnemySync: moving {} to the host's place ({:.0f}, {:.0f}, {:.0f})", describe(remote.ref), remote.pos.x, remote.pos.y, remote.pos.z);
+            const auto id = actor->GetFormID();
+            game::console::executeCommand(std::format("{:08X}.SetPosition X {:.1f}", id, remote.pos.x));
+            game::console::executeCommand(std::format("{:08X}.SetPosition Y {:.1f}", id, remote.pos.y));
+            game::console::executeCommand(std::format("{:08X}.SetPosition Z {:.1f}", id, remote.pos.z));
+            game::console::executeCommand(std::format("{:08X}.SetAngle Z {:.1f}", id, remote.heading * RADIANS_TO_DEGREES));
+            ++_moved;
+        }
+    }
+
     void EnemySync::clear()
     {
         _health.clear();
+        _drift.clear();
     }
 
     std::optional<net::FormRef> EnemySync::refOf(const RE::Actor* actor)

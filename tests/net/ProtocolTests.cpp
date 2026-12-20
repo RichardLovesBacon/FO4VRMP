@@ -179,9 +179,9 @@ TEST_CASE("Protocol: actor damage that is not a positive finite number is droppe
     REQUIRE_FALSE(decodeBytes(encode(ActorDamage{ { "Fallout4.esm", 7 }, -5.0f })));
 }
 
-TEST_CASE("Protocol: version 3 adds the world packets")
+TEST_CASE("Protocol: version 3 added the world packets")
 {
-    REQUIRE(PROTOCOL_VERSION == 3);
+    REQUIRE(PROTOCOL_VERSION >= 3);
 }
 
 TEST_CASE("Protocol: the world packets survive encode and decode exactly")
@@ -236,4 +236,68 @@ TEST_CASE("Protocol: damaged world packets are dropped")
     }
     REQUIRE_FALSE(decodeBytes(encode(ContainerItems{ ref, ref, 0 }))); // nothing moved
     REQUIRE_FALSE(decodeBytes(encode(ContainerItems{ ref, { "", 1 }, 2 })));
+}
+
+TEST_CASE("Protocol: version 4 adds the actor positions")
+{
+    REQUIRE(PROTOCOL_VERSION == 4);
+}
+
+TEST_CASE("Protocol: actor positions survive encode and decode exactly")
+{
+    ActorPositions positions;
+    positions.spaceId = 0x0000003C;
+    positions.actors.push_back({ { "Fallout4.esm", 0x0006D3A4 }, { -79474.5f, 90589.25f, 7839.0f }, 1.5f });
+    positions.actors.push_back({ { "DLCCoast.esm", 0x00000801 }, { 1.0f, 2.0f, 3.0f }, -3.0f });
+    const auto decoded = decodeBytes(encode(positions));
+    REQUIRE(decoded);
+    REQUIRE(std::get<ActorPositions>(*decoded) == positions);
+}
+
+TEST_CASE("Protocol: actor positions are header, space, count, then per actor its ref, position and heading")
+{
+    ActorPositions positions;
+    positions.spaceId = 7;
+    positions.actors.push_back({ { "A", 1 }, { 0.0f, 0.0f, 0.0f }, 0.0f }); // 6 + 12 + 4 bytes
+    REQUIRE(encode(positions).size() == 6 + 4 + 1 + 22);
+    REQUIRE(encode(positions)[5] == static_cast<std::uint8_t>(PacketType::ActorPositions));
+    REQUIRE(encode(ActorPositions{ 7, {} }).size() == 6 + 4 + 1);
+}
+
+TEST_CASE("Protocol: actor positions hold at most MAX_ACTOR_POSITIONS, the rest are left out")
+{
+    ActorPositions positions;
+    for (std::uint32_t i = 0; i < MAX_ACTOR_POSITIONS + 5; ++i) {
+        positions.actors.push_back({ { "Fallout4.esm", i }, { 0.0f, 0.0f, 0.0f }, 0.0f });
+    }
+    const auto decoded = decodeBytes(encode(positions));
+    REQUIRE(decoded);
+    REQUIRE(std::get<ActorPositions>(*decoded).actors.size() == MAX_ACTOR_POSITIONS);
+}
+
+TEST_CASE("Protocol: damaged actor positions are dropped")
+{
+    ActorPositions positions;
+    positions.actors.push_back({ { "Fallout4.esm", 1 }, { 1.0f, 2.0f, 3.0f }, 0.5f });
+    const auto good = encode(positions);
+
+    auto shortPacket = good;
+    shortPacket.pop_back();
+    REQUIRE_FALSE(decodeBytes(shortPacket));
+
+    auto longPacket = good;
+    longPacket.push_back(0);
+    REQUIRE_FALSE(decodeBytes(longPacket));
+
+    auto tooMany = encode(ActorPositions{ 1, {} });
+    tooMany[10] = static_cast<std::uint8_t>(MAX_ACTOR_POSITIONS + 1);
+    REQUIRE_FALSE(decodeBytes(tooMany));
+
+    auto nan = positions;
+    nan.actors[0].pos.y = std::numeric_limits<float>::quiet_NaN();
+    REQUIRE_FALSE(decodeBytes(encode(nan)));
+
+    auto infHeading = positions;
+    infHeading.actors[0].heading = std::numeric_limits<float>::infinity();
+    REQUIRE_FALSE(decodeBytes(encode(infHeading)));
 }

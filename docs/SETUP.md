@@ -128,6 +128,11 @@ were sent and applied. Send both logs.
 To check the sending side alone: host, run `build\Release\fakepeer.exe --join 127.0.0.1`, and shoot an enemy:
 fakepeer prints "the game says Fallout4.esm:xxxxxx lost NN health".
 
+Characters also stay where the host has them: in the joining player's game, one that drifts more than about 2 m from
+where it is in the host's game is moved back (at most once a second each). Watch a settler or a raider walk around:
+it should be in the same place for both of you, give or take a couple of steps, with a jump now and then. The log's
+30-second summary counts "actors moved to the host's place" on the joining player's side.
+
 ### Step 6: shared world
 
 With the same save loaded and standing together:

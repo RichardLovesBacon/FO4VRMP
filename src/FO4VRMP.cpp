@@ -121,6 +121,7 @@ namespace fo4vrmp
         _remotePoses.clear();
         _enemies.clear();
         _world.clear();
+        _localSpaceId.reset();
     }
 
     void FO4VRMP::onGameSessionUnloading()
@@ -142,9 +143,11 @@ namespace fo4vrmp
         }
 
         const auto local = readLocalPose();
+        _localSpaceId = local ? std::optional(local->spaceId) : std::nullopt;
         sendLocalPose(local, now);
         if (g_config.shareEnemies && _session.isConnected()) {
-            _enemies.update(_session, now);
+            const bool host = _link.mode == Mode::Host;
+            _enemies.update(_session, now, host ? _localSpaceId : std::nullopt);
         }
         if (g_config.shareWorld && _session.isConnected()) {
             _world.update(_session, now);
@@ -244,6 +247,10 @@ namespace fo4vrmp
             } else if (const auto* killed = std::get_if<net::ActorKilled>(&event)) {
                 if (g_config.shareEnemies && game::isPlayerLoaded()) {
                     _enemies.applyRemote(*killed);
+                }
+            } else if (const auto* positions = std::get_if<net::ActorPositions>(&event)) {
+                if (g_config.shareEnemies && game::isPlayerLoaded() && _link.mode == Mode::Join) {
+                    _enemies.applyRemote(*positions, _localSpaceId, now);
                 }
             } else if (g_config.shareWorld && game::isPlayerLoaded()) {
                 applyWorldEvent(event, now);

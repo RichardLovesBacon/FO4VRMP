@@ -57,6 +57,8 @@ namespace fo4vrmp
         std::uint32_t _sendSeq = 0;
         std::uint64_t _nextSendMs = 0;
         std::uint64_t _lastSpaceWarningMs = 0;
+        // the player's place (PoseFrame::spaceId) as of the last frame, for what the network brings before this frame's
+        std::optional<std::uint32_t> _localSpaceId;
         bool _lateHookInstalled = false;
     };
 
