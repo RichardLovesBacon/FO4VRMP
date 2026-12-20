@@ -93,6 +93,8 @@ namespace fo4vrmp
             }
         }
 
+        checkMoveProbe(nowMs);
+
         if (nowMs >= _nextPruneMs) {
             _nextPruneMs = nowMs + 5000;
             _health.prune(nowMs);
@@ -113,6 +115,8 @@ namespace fo4vrmp
             _sent = 0;
             _applied = 0;
             _moved = 0;
+            _unappliedLogged.clear();
+            _missingLogged.clear();
         }
     }
 
@@ -122,8 +126,8 @@ namespace fo4vrmp
      */
     void EnemySync::applyRemote(const net::ActorDamage& damage, const std::uint64_t nowMs)
     {
-        const auto actor = findLoaded(damage.actor);
-        if (!actor || actor->IsDead(false)) {
+        const auto actor = findForReport(damage.actor, "hurt");
+        if (!actor) {
             return;
         }
         logger::debug("EnemySync: {} hurt by {:.1f} by the other player", describe(damage.actor), damage.amount);
@@ -134,14 +138,44 @@ namespace fo4vrmp
 
     void EnemySync::applyRemote(const net::ActorKilled& killed)
     {
-        const auto actor = findLoaded(killed.actor);
-        if (!actor || actor->IsDead(false)) {
+        const auto actor = findForReport(killed.actor, "killed");
+        if (!actor) {
             return;
         }
         logger::info("EnemySync: {} killed by the other player", describe(killed.actor));
         _health.applyingRemoteKill(actor->GetFormID());
         game::console::executeCommand(std::format("{:08X}.Kill", actor->GetFormID()));
         ++_applied;
+    }
+
+    /**
+     * An actor the other player's game reports on that isn't here to take it: not loaded (far away, or in another
+     * place), not in this game at all (another save or other plugins), or already dead. Each is logged once a summary,
+     * as a sign the two games aren't in step.
+     */
+    RE::Actor* EnemySync::findForReport(const net::FormRef& ref, const std::string_view what)
+    {
+        const auto form = forms::lookup(ref);
+        const auto actor = form ? form->As<RE::Actor>() : nullptr;
+        if (!actor) {
+            if (_missingLogged.insert(describe(ref)).second) {
+                logger::info("EnemySync: {} {} by the other player, but this game has no such actor (another save, or other plugins?)", describe(ref), what);
+            }
+            return nullptr;
+        }
+        const char* why = nullptr;
+        if (!actor->Get3D()) {
+            why = "isn't loaded here";
+        } else if (actor->IsDead(false)) {
+            why = "is already dead here";
+        }
+        if (why) {
+            if (_unappliedLogged.insert(actor->GetFormID()).second) {
+                logger::info("EnemySync: {} {} by the other player, but it {}", describe(ref), what, why);
+            }
+            return nullptr;
+        }
+        return actor;
     }
 
     /**
@@ -164,11 +198,48 @@ namespace fo4vrmp
             }
             logger::debug("EnemySync: moving {} to the host's place ({:.0f}, {:.0f}, {:.0f})", describe(remote.ref), remote.pos.x, remote.pos.y, remote.pos.z);
             const auto id = actor->GetFormID();
+            if (!_moveProbed) {
+                _moveProbed = true;
+                game::console::startCapture();
+                _moveProbe = MoveProbe{ id, remote.pos, game::console::lines().lastNumber(), nowMs + 1000 };
+            }
             game::console::executeCommand(std::format("{:08X}.SetPosition X {:.1f}", id, remote.pos.x));
             game::console::executeCommand(std::format("{:08X}.SetPosition Y {:.1f}", id, remote.pos.y));
             game::console::executeCommand(std::format("{:08X}.SetPosition Z {:.1f}", id, remote.pos.z));
             game::console::executeCommand(std::format("{:08X}.SetAngle Z {:.1f}", id, remote.heading * RADIANS_TO_DEGREES));
             ++_moved;
+        }
+    }
+
+    /**
+     * A second after the first move: logs how far the actor is from where it was sent and what the console printed
+     * meanwhile, so the log tells "the move doesn't happen" from "the actor walks off again".
+     */
+    void EnemySync::checkMoveProbe(const std::uint64_t nowMs)
+    {
+        if (!_moveProbe || nowMs < _moveProbe->checkAtMs) {
+            return;
+        }
+        const auto probe = *_moveProbe;
+        _moveProbe.reset();
+
+        const auto form = RE::TESForm::GetFormByID(probe.actor);
+        const auto actor = form ? form->As<RE::Actor>() : nullptr;
+        if (actor) {
+            const auto& location = actor->data.location;
+            const float off = net::length(net::Vec3{ location.x, location.y, location.z } - probe.target);
+            logger::info("EnemySync: move check: a second after moving {:08X} to ({:.0f}, {:.0f}, {:.0f}) it is {:.0f} units from there", probe.actor,
+                probe.target.x, probe.target.y, probe.target.z, off);
+        }
+        int shown = 0;
+        for (const auto& line : game::console::lines().since(probe.consoleAfter)) {
+            if (shown++ >= 8) {
+                break;
+            }
+            logger::info("EnemySync: move check: the console printed '{}'", line.text);
+        }
+        if (shown == 0) {
+            logger::info("EnemySync: move check: the console printed nothing");
         }
     }
 

@@ -14,6 +14,25 @@ namespace fo4vrmp
         // a REFR_LOCK flag
         constexpr std::uint8_t LOCK_FLAG_LOCKED = 1;
 
+        // whether a reference of this base is an item the player takes by using it
+        bool isPickupItem(const RE::TESForm* base)
+        {
+            switch (base->GetFormType()) {
+            case RE::ENUM_FORM_ID::kARMO:
+            case RE::ENUM_FORM_ID::kBOOK:
+            case RE::ENUM_FORM_ID::kINGR:
+            case RE::ENUM_FORM_ID::kMISC:
+            case RE::ENUM_FORM_ID::kWEAP:
+            case RE::ENUM_FORM_ID::kAMMO:
+            case RE::ENUM_FORM_ID::kKEYM:
+            case RE::ENUM_FORM_ID::kALCH:
+            case RE::ENUM_FORM_ID::kNOTE:
+                return true;
+            default:
+                return false;
+            }
+        }
+
         using forms::describe;
 
         void run(const std::string& command)
@@ -84,8 +103,11 @@ namespace fo4vrmp
             handleActivated(session, formId, nowMs);
         }
         for (const auto& change : changes) {
-            handle(session, change);
+            handle(session, change, nowMs);
         }
+        std::erase_if(_sentPickups, [&](const auto& entry) {
+            return nowMs - entry.second > 10000;
+        });
     }
 
     /**
@@ -93,16 +115,13 @@ namespace fo4vrmp
      * container, or out of it into a container. Dropping an item on the ground makes a new reference the other game
      * doesn't have, so it isn't shared.
      */
-    void WorldSync::handle(net::Session& session, const ContainerChange& change)
+    void WorldSync::handle(net::Session& session, const ContainerChange& change, const std::uint64_t nowMs)
     {
         if (change.count == 0) {
             return;
         }
         if (change.newContainer == PLAYER_REF_ID && change.oldContainer == 0) {
-            if (const auto ref = forms::refOf(change.reference)) {
-                logger::info("WorldSync: picked up {}", describe(*ref));
-                session.sendWorld(net::RefPickedUp{ *ref });
-            }
+            sendPickup(session, change.reference, nowMs);
             return;
         }
 
@@ -140,6 +159,10 @@ namespace fo4vrmp
         _knownLocked[formId] = locked;
 
         const auto base = object->GetObjectReference();
+        if (base && isPickupItem(base)) {
+            sendPickup(session, formId, nowMs);
+            return;
+        }
         if (base && base->GetFormType() == RE::ENUM_FORM_ID::kFLOR) {
             logger::info("WorldSync: harvested {}", describe(*ref));
             session.sendWorld(net::RefActivated{ *ref });
@@ -156,6 +179,21 @@ namespace fo4vrmp
         }
         logger::info("WorldSync: used door {}", describe(*ref));
         session.sendWorld(net::RefActivated{ *ref });
+    }
+
+    /**
+     * The player took an item lying in the world. Seen as their activation of it, and maybe also as a container change
+     * from no container: sent once.
+     */
+    void WorldSync::sendPickup(net::Session& session, const RE::TESFormID formId, const std::uint64_t nowMs)
+    {
+        const auto ref = forms::refOf(formId);
+        if (!ref || _sentPickups.contains(formId)) {
+            return;
+        }
+        _sentPickups[formId] = nowMs;
+        logger::info("WorldSync: picked up {}", describe(*ref));
+        session.sendWorld(net::RefPickedUp{ *ref });
     }
 
     void WorldSync::applyRemote(const net::RefPickedUp& picked)
@@ -234,6 +272,7 @@ namespace fo4vrmp
         }
         _knownLocked.clear();
         _activateEchoes.clear();
+        _sentPickups.clear();
     }
 
     bool WorldSync::isLocked(RE::TESObjectREFR* ref)

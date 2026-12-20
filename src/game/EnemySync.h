@@ -1,6 +1,7 @@
 #pragma once
 
 #include <optional>
+#include <unordered_set>
 
 #include "net/DriftCorrector.h"
 #include "net/Session.h"
@@ -34,12 +35,28 @@ namespace fo4vrmp
 
     private:
         static std::optional<net::FormRef> refOf(const RE::Actor* actor);
+        // The actor a report names, or null with why it isn't there logged once a while per actor
+        RE::Actor* findForReport(const net::FormRef& ref, std::string_view what);
+        void checkMoveProbe(std::uint64_t nowMs);
         static RE::Actor* findLoaded(const net::FormRef& ref);
 
         net::SharedHealth _health;
         net::DriftCorrector _drift;
         std::uint64_t _nextPositionsMs = 0;
         int _moved = 0;
+        // the first move is checked a second later: did the actor get there, and what did the console say
+        struct MoveProbe
+        {
+            RE::TESFormID actor = 0;
+            net::Vec3 target;
+            std::uint64_t consoleAfter = 0;
+            std::uint64_t checkAtMs = 0;
+        };
+        std::optional<MoveProbe> _moveProbe;
+        bool _moveProbed = false;
+        // actors whose report couldn't be applied, logged once each per summary
+        std::unordered_set<RE::TESFormID> _unappliedLogged;
+        std::unordered_set<std::string> _missingLogged;
         std::uint64_t _nextPruneMs = 0;
         // how many reports were sent and applied, logged once in a while
         int _sent = 0;

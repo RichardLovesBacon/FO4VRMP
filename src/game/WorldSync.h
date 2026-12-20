@@ -51,7 +51,8 @@ namespace fo4vrmp
             RE::TESFormID reference = 0;
         };
 
-        void handle(net::Session& session, const ContainerChange& change);
+        void handle(net::Session& session, const ContainerChange& change, std::uint64_t nowMs);
+        void sendPickup(net::Session& session, RE::TESFormID formId, std::uint64_t nowMs);
         void handleActivated(net::Session& session, RE::TESFormID formId, std::uint64_t nowMs);
         static bool isLocked(RE::TESObjectREFR* ref);
 
@@ -68,6 +69,8 @@ namespace fo4vrmp
 
         // the lock state of each reference the player activated, as last seen, to see when they pick it
         std::unordered_map<RE::TESFormID, bool> _knownLocked;
+        // pickups sent lately, so one seen both as an activation and as a container change is sent once
+        std::unordered_map<RE::TESFormID, std::uint64_t> _sentPickups;
         net::EchoGuard _activateEchoes;
     };
 }
