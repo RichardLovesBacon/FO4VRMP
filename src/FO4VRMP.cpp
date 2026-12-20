@@ -9,8 +9,8 @@
 #include "core/devbench/DevBench.h"
 #include "core/game/GameUtils.h"
 #include "core/game/PlayerNodes.h"
-#include "game/LocalPose.h"
 #include "game/CopiedRefs.h"
+#include "game/LocalPose.h"
 #include "game/SpawnedActors.h"
 #include "net/FakePeerScript.h"
 
