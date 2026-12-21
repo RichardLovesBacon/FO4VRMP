@@ -3,8 +3,8 @@
 // Plain-std math for poses: no F4SE or CommonLibF4, so it is unit-tested on any machine.
 // Positions are in game units (1 unit is about 1.43 cm), in the game's world space (Z up).
 
-#include <array>
 #include <algorithm>
+#include <array>
 #include <cmath>
 
 namespace fo4vrmp::net
