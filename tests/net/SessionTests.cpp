@@ -139,6 +139,13 @@ TEST_CASE("Session: host and join link up, trade names and poses, and see the ot
     REQUIRE(*find<ItemDropped>(joinEvents) == dropped);
     REQUIRE(*find<WorldClock>(joinEvents) == clock);
 
+    const PlayerTalking talking{ FormRef{ "Fallout4.esm", 0x2F1E } };
+    join.sendPlayerTalking(talking);
+    REQUIRE(pumpUntil(host, join, hostEvents, joinEvents, [&] {
+        return find<PlayerTalking>(hostEvents) != nullptr;
+    }));
+    REQUIRE(*find<PlayerTalking>(hostEvents) == talking);
+
     join.stop();
     REQUIRE_FALSE(join.isRunning());
     REQUIRE(pumpUntil(host, join, hostEvents, joinEvents, [&] {

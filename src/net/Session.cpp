@@ -277,6 +277,11 @@ namespace fo4vrmp::net
         sendReliable(clock);
     }
 
+    void Session::sendPlayerTalking(const PlayerTalking& talking)
+    {
+        sendReliable(talking);
+    }
+
     void Session::sendActorDamage(const ActorDamage& damage)
     {
         sendReliable(damage);

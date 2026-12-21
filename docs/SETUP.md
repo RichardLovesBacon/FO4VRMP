@@ -185,6 +185,16 @@ within a second or two. Draw your weapon, fire a few rounds: they hear the shots
 `GearSync:` lines ("your gear changed", "the other player's gear changed", and every 30 seconds the shots sent and
 heard).
 
+### Step 6c: conversations
+
+Stand together and have one of you talk to a settler. The other gets a notification, "<name> is talking to <settler>".
+When it is the joining player who talks, the host's game turns the settler to face their character, if the settler is
+standing still and not fighting. Try it from both sides, and check that the joining player can still talk to
+characters at all: theirs follow the host's, with their own AI off.
+
+What is said isn't shared: neither the voices nor the choices. The log has `TalkSync:` lines, one at game start
+saying what it found in the Address Library.
+
 ### Step 7: shared building
 
 At a settlement, one of you opens the workshop and builds something (a wall, a bed, a turret), moves something, then

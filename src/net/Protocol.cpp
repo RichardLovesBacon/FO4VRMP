@@ -313,6 +313,12 @@ namespace fo4vrmp::net
                     if (p.weather) {
                         writeFormRef(w, *p.weather);
                     }
+                } else if constexpr (std::is_same_v<T, PlayerTalking>) {
+                    writeHeader(w, PacketType::PlayerTalking);
+                    w.u8(p.npc ? 1 : 0);
+                    if (p.npc) {
+                        writeFormRef(w, *p.npc);
+                    }
                 } else if constexpr (std::is_same_v<T, PlayerFired>) {
                     writeHeader(w, PacketType::PlayerFired);
                     w.u8(p.shots);
@@ -525,6 +531,24 @@ namespace fo4vrmp::net
                     return std::nullopt;
                 }
                 x.weather = weather;
+            }
+            if (r.remaining() != 0) {
+                return std::nullopt;
+            }
+            return x;
+        }
+        case PacketType::PlayerTalking: {
+            PlayerTalking x;
+            const std::uint8_t hasNpc = r.u8();
+            if (!r.ok() || hasNpc > 1) {
+                return std::nullopt;
+            }
+            if (hasNpc) {
+                FormRef npc;
+                if (!readFormRef(r, npc)) {
+                    return std::nullopt;
+                }
+                x.npc = npc;
             }
             if (r.remaining() != 0) {
                 return std::nullopt;

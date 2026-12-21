@@ -9,6 +9,7 @@
 #include "game/EnemySync.h"
 #include "game/GearSync.h"
 #include "game/RemoteAvatar.h"
+#include "game/TalkSync.h"
 #include "game/WorldSync.h"
 #include "net/PoseBuffer.h"
 #include "net/Session.h"
@@ -65,6 +66,7 @@ namespace fo4vrmp
         BuildSync _building;
         GearSync _gear;
         ClockSync _clock;
+        TalkSync _talk;
 
         LinkSettings _link;
         std::string _peerName;

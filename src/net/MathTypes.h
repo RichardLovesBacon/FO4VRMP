@@ -4,6 +4,7 @@
 // Positions are in game units (1 unit is about 1.43 cm), in the game's world space (Z up).
 
 #include <array>
+#include <algorithm>
 #include <cmath>
 
 namespace fo4vrmp::net
@@ -169,6 +170,14 @@ namespace fo4vrmp::net
     {
         const Vec3 forward = rotate(q, { 0.0f, 1.0f, 0.0f });
         return std::atan2(forward.x, forward.y);
+    }
+
+    // `heading` turned toward `target` the shorter way round, by at most `maxStep` (all radians); within -pi to pi
+    inline float turnToward(const float heading, const float target, const float maxStep)
+    {
+        constexpr float TWO_PI = 6.28318530718f;
+        const float delta = std::remainder(target - heading, TWO_PI);
+        return std::remainder(heading + std::clamp(delta, -maxStep, maxStep), TWO_PI);
     }
 
     inline Vec3 normalize(const Vec3& v)

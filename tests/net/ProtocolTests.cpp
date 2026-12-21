@@ -238,9 +238,9 @@ TEST_CASE("Protocol: damaged world packets are dropped")
     REQUIRE_FALSE(decodeBytes(encode(ContainerItems{ ref, { "", 1 }, 2 })));
 }
 
-TEST_CASE("Protocol: version 7 adds dropped items and the world clock to version 6")
+TEST_CASE("Protocol: version 8 adds conversations to version 7")
 {
-    REQUIRE(PROTOCOL_VERSION == 7);
+    REQUIRE(PROTOCOL_VERSION == 8);
 }
 
 namespace
@@ -413,4 +413,30 @@ TEST_CASE("Protocol: dropped items and the world clock survive encode and decode
     REQUIRE(std::get<WorldClock>(*decodeBytes(encode(noWeather))) == noWeather);
     REQUIRE_FALSE(decodeBytes(encode(WorldClock{ 25.0f, std::nullopt })));
     REQUIRE_FALSE(decodeBytes(encode(WorldClock{ std::numeric_limits<float>::quiet_NaN(), std::nullopt })));
+}
+
+TEST_CASE("Protocol: who a player talks to survives encode and decode")
+{
+    const PlayerTalking talking{ FormRef{ "Fallout4.esm", 0x2F1E } };
+    const auto bytes = encode(talking);
+    REQUIRE(bytes[5] == static_cast<std::uint8_t>(PacketType::PlayerTalking));
+    REQUIRE(std::get<PlayerTalking>(*decodeBytes(bytes)) == talking);
+    REQUIRE(std::get<PlayerTalking>(*decodeBytes(encode(PlayerTalking{}))) == PlayerTalking{});
+
+    auto badFlag = encode(PlayerTalking{});
+    badFlag[6] = 2;
+    REQUIRE_FALSE(decodeBytes(badFlag));
+    auto cut = bytes;
+    cut.pop_back();
+    REQUIRE_FALSE(decodeBytes(cut));
+}
+
+TEST_CASE("Math: turnToward goes the shorter way round, at most a step at a time")
+{
+    REQUIRE(std::abs(turnToward(0.0f, 1.0f, 0.25f) - 0.25f) < 1e-5f);
+    REQUIRE(std::abs(turnToward(0.0f, -1.0f, 0.25f) + 0.25f) < 1e-5f);
+    REQUIRE(std::abs(turnToward(0.9f, 1.0f, 0.25f) - 1.0f) < 1e-5f);
+    // across the +-pi seam, and from the game's 0 to 2 pi headings
+    REQUIRE(std::abs(turnToward(3.1f, -3.1f, 0.02f) - 3.12f) < 1e-4f);
+    REQUIRE(std::abs(turnToward(6.2f, 0.1f, 1.0f) - 0.1f) < 1e-4f);
 }

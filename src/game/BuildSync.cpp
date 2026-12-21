@@ -1,13 +1,11 @@
 #include "BuildSync.h"
 
-#include <execution>
 #include <format>
 #include <numbers>
 
-#include <REL/Offset2ID.h>
-
 #include "core/game/Console.h"
 #include "core/game/PlayerNodes.h"
+#include "game/AddressCheck.h"
 #include "game/CopiedRefs.h"
 #include "game/FormRefs.h"
 
@@ -20,23 +18,6 @@ namespace fo4vrmp
         // up that isn't there stops the game, so it is checked first.
         constexpr std::uint64_t ITEM_PLACED_REGISTER_ID = 849008;
         constexpr std::uint64_t ITEM_DESTROYED_REGISTER_ID = 1367004;
-
-        // Whether the Address Library has each of `ids`, found without the lookup that stops the game on a miss
-        std::vector<bool> haveAddressIds(const std::initializer_list<std::uint64_t> ids)
-        {
-            std::vector<bool> found(ids.size(), false);
-            const REL::Offset2ID table;
-            for (const auto& entry : table) {
-                std::size_t i = 0;
-                for (const auto id : ids) {
-                    if (entry.id == id) {
-                        found[i] = true;
-                    }
-                    ++i;
-                }
-            }
-            return found;
-        }
 
         bool isSpawned(const RE::TESFormID formId)
         {

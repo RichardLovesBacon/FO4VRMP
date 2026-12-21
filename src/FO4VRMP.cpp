@@ -119,6 +119,7 @@ namespace fo4vrmp
     {
         game::showNotification(std::format("FO4VR Multiplayer {} loaded", Version::NAME));
         _world.registerSinks();
+        _talk.init();
         if (g_config.shareBuilding) {
             _building.registerSinks();
         }
@@ -138,6 +139,7 @@ namespace fo4vrmp
         _gear.clearRemote();
         _gear.resend();
         _clock.clear();
+        _talk.clear();
         _localSpaceId.reset();
     }
 
@@ -168,6 +170,11 @@ namespace fo4vrmp
         sendLocalPose(local, now);
         if (_session.isConnected()) {
             _gear.updateLocal(_session, now);
+            _talk.updateLocal(_session, now);
+            // before the characters' places are sent, so the turn goes with them
+            if (_link.mode == Mode::Host) {
+                _talk.updateHost(now, _avatar.getActor());
+            }
         }
         if (g_config.shareEnemies && _session.isConnected()) {
             _enemies.update(_session, now, _avatar.getActor());
@@ -253,6 +260,7 @@ namespace fo4vrmp
         _gear.clearRemote();
         _gear.resend();
         _clock.clear();
+        _talk.clear();
         if (game::isPlayerLoaded()) {
             _actors.release();
         } else {
@@ -388,6 +396,10 @@ namespace fo4vrmp
             } else if (const auto* fired = std::get_if<net::PlayerFired>(&event)) {
                 if (game::isPlayerLoaded()) {
                     _gear.applyRemote(*fired, _avatar.getActor());
+                }
+            } else if (const auto* talking = std::get_if<net::PlayerTalking>(&event)) {
+                if (game::isPlayerLoaded()) {
+                    _talk.applyRemote(*talking, _peerName);
                 }
             } else if (const auto* built = std::get_if<net::BuildPlaced>(&event)) {
                 if (g_config.shareBuilding && game::isPlayerLoaded()) {
