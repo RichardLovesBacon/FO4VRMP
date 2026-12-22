@@ -9,6 +9,7 @@
       Mods Config FO4 VR (settings menu) recommended  Nexus Mods 110945
       Buffout 4 NG (crash logs)          recommended  GitHub releases of alandtse/Buffout4
       Heisenberg (hands physics)         optional     Nexus Mods 99105, with -WithHeisenberg
+      FRIK (full body), which Heisenberg needs        GitHub releases of rollingrock/Fallout-4-VR-Body, with -WithHeisenberg
 
     F4SEVR and Buffout 4 come straight from their authors' own downloads. The rest are only on Nexus Mods,
     which only lets premium members download through its API. With a premium API key
@@ -34,10 +35,10 @@
     Your Nexus Mods API key (nexusmods.com > your account > API keys). Only premium keys can download.
 
 .PARAMETER WithHeisenberg
-    Also install Heisenberg.
+    Also install Heisenberg, and FRIK, which it needs.
 
 .PARAMETER Skip
-    Names of mods to leave out: F4SEVR, AddressLibrary, ModsConfig, Buffout4, Heisenberg.
+    Names of mods to leave out: F4SEVR, AddressLibrary, ModsConfig, Buffout4, FRIK, Heisenberg.
 
 .PARAMETER SelfTest
     Runs the script's own checks on temporary folders, without downloading or touching the game. Used by CI.
@@ -72,6 +73,7 @@ $GameVersion = '1.2.72'
 $DataFolderNames = @('f4se', 'meshes', 'textures', 'scripts', 'materials', 'sound', 'music', 'interface', 'strings',
     'mcm', 'vis', 'lodsettings', 'shadersfx', 'programs', 'video', 'tools', 'config')
 $PluginExtensions = @('.esp', '.esm', '.esl')
+$VrMaster = 'Fallout4_VR.esm'
 $ArchiveExtensions = @('.zip', '.7z', '.rar')
 # files at an archive's top that are about the mod, not part of it
 $SkipAtTop = @('fomod', 'docs', 'documentation', 'readme', 'images', 'screenshots', 'source', 'src')
@@ -89,6 +91,9 @@ function Get-Mods {
             Url = ''; NexusId = 110945; FileHint = 'VR' }
     )
     if ($WithHeisenberg) {
+        # Heisenberg needs FRIK 0.77 or newer: without it, ROCK, its physics, turns itself off
+        $mods += [pscustomobject]@{ Key = 'FRIK'; Name = 'FRIK (full body, for Heisenberg)'; Kind = 'GitHub'
+            Url = 'rollingrock/Fallout-4-VR-Body'; NexusId = 0; FileHint = '^FRIK.*\.(7z|zip)$' }
         $mods += [pscustomobject]@{ Key = 'Heisenberg'; Name = 'Heisenberg (hands physics)'; Kind = 'Nexus'
             Url = ''; NexusId = 99105; FileHint = '' }
     }
@@ -250,6 +255,15 @@ function Enable-Plugins([string]$pluginsTxt, [string[]]$names) {
         New-Item -ItemType Directory -Path (Split-Path $pluginsTxt -Parent) -Force | Out-Null
     }
     $added = @()
+    # the game's own VR master first: a plugins.txt without it loads the plugins listed before it
+    if (@($lines | Where-Object { $_.TrimStart('*').Trim() -ieq $VrMaster }).Count -eq 0) {
+        $at = 0
+        while ($at -lt $lines.Count -and $lines[$at].TrimStart().StartsWith('#')) { $at++ }
+        $before = @(); if ($at -gt 0) { $before = $lines[0..($at - 1)] }
+        $after = @(); if ($at -lt $lines.Count) { $after = $lines[$at..($lines.Count - 1)] }
+        $lines = @($before) + @("*$VrMaster") + @($after)
+        $added += $VrMaster
+    }
     foreach ($name in $names) {
         $present = $false
         for ($i = 0; $i -lt $lines.Count; $i++) {
@@ -471,7 +485,8 @@ function Invoke-SelfTest {
         $lines = @(Get-Content $txt)
         Check ($lines -contains '*Mod.esp' -and $lines -notcontains 'Mod.esp') 'a disabled plugin is enabled'
         Check ($lines -contains '*New.esp' -and $lines -contains '*Other.esp' -and $lines -contains '# comment') 'others are kept, a new one is added'
-        Check ($added.Count -eq 2) "only changed plugins are reported (got $($added.Count))"
+        Check ($lines[1] -eq "*$VrMaster") 'the VR master goes first, after the comments'
+        Check ($added.Count -eq 3) "only changed plugins are reported, and the VR master (got $($added.Count))"
         Check (Test-Path (Join-Path $script:BackupDir 'plugins.txt')) 'plugins.txt is backed up first'
     } finally {
         Remove-Item $base -Recurse -Force -ErrorAction SilentlyContinue

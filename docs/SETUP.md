@@ -25,13 +25,14 @@ what you should see. If you see something else, stop there and send the log
 
 **The quick way:** after step 3 below has the code on your PC, close the game and run `tools\install-mods.cmd` (double-click
 it, or from PowerShell in the repo folder). It finds the game through Steam and installs items 2 to 4 below plus
-Buffout 4 NG, which writes a crash log if the game crashes. Add `-WithHeisenberg` to install Heisenberg too:
+Buffout 4 NG, which writes a crash log if the game crashes. Add `-WithHeisenberg` to install Heisenberg too, with FRIK,
+which it needs:
 
 ```powershell
 tools\install-mods.cmd -WithHeisenberg
 ```
 
-- F4SEVR and Buffout 4 come from their authors' own downloads. The Address Library, Mods Config and Heisenberg are only
+- F4SEVR, Buffout 4 and FRIK come from their authors' own downloads. The Address Library, Mods Config and Heisenberg are only
   on Nexus Mods, which only lets premium members download through its API. With a premium API key (on nexusmods.com: your
   account, then API keys), pass `-NexusApiKey <key>` and it downloads everything itself. Without one it opens each
   mod's Files page in your browser: click "Manual download" on the main file and it picks the file up from your
@@ -51,7 +52,8 @@ By hand:
 4. Optional: **Mods Config FO4 VR**, which puts this mod's settings on a page in the game's menu.
 5. Optional: **Buffout 4 NG** (<https://github.com/alandtse/Buffout4/releases>, the latest `Buffout4_NG` archive), which
    writes a crash log to send me if the game crashes.
-6. Optional: **Heisenberg** (Nexus Mods 99105), for picking things up with your hands: see step 6d.
+6. Optional: **Heisenberg** (Nexus Mods 99105), for picking things up with your hands, with **FRIK**
+   (<https://github.com/rollingrock/Fallout-4-VR-Body/releases>), which it needs: see step 6d.
 
 ## 3. Get the code and build it
 
@@ -220,7 +222,8 @@ saying what it found in the Address Library.
 
 ### Step 6d: Heisenberg (hands)
 
-Only if you both have Heisenberg. At game start the log says "HeisenbergSync: Heisenberg found (build ...)". If it says
+Only if you both have Heisenberg, and FRIK: without FRIK, `HeisenbergF4VR.log` says "ROCK DISABLED" and grabbing
+doesn't work. At game start our log says "HeisenbergSync: Heisenberg found (build ...)". If it says
 Heisenberg isn't installed or gave no API, objects moved by hand aren't shared, but the rest works as before.
 
 1. Pick an item up off a table with your hand and put it on your body to stash it: it should go from the other

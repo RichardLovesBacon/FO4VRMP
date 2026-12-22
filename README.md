@@ -41,8 +41,8 @@ Recommended:
 - [Mods Config FO4 VR](https://www.nexusmods.com/games/fallout4/mods/110945): the mod's settings in the game's menu
 - [Buffout 4 NG](https://github.com/alandtse/Buffout4/releases): a crash log if the game crashes
 
-Optional: [Heisenberg](https://www.nexusmods.com/fallout4/mods/99105), to pick things up with your hands. Both players
-should have it, or neither.
+Optional: [Heisenberg](https://www.nexusmods.com/fallout4/mods/99105), to pick things up with your hands, with
+[FRIK](https://github.com/rollingrock/Fallout-4-VR-Body/releases), which it needs. Both players should have it, or neither.
 
 `tools\install-mods.cmd` downloads and installs all of these (Heisenberg with `-WithHeisenberg`): see
 [the setup guide](docs/SETUP.md#2-set-up-the-game-once).
