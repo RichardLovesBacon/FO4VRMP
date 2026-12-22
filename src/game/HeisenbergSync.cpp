@@ -1,5 +1,7 @@
 #include "HeisenbergSync.h"
 
+#include <Windows.h>
+
 #include <cmath>
 #include <utility>
 
