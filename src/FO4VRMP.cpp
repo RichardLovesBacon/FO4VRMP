@@ -363,8 +363,9 @@ namespace fo4vrmp
             }
             if (record->version != BUILD_COPIES_VERSION) {
                 // version 1, of two players, didn't say whose each copy was
-                logger::info("CopiedRefs: the save's copies of what other players built or dropped are of an older version of the mod: they are kept "
-                             "in the world but no longer shared");
+                logger::info(
+                    "CopiedRefs: the save's copies of what other players built or dropped are of an older version of the mod: they are kept "
+                    "in the world but no longer shared");
                 continue;
             }
             const auto& data = record->data;

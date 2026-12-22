@@ -55,6 +55,7 @@ namespace fo4vrmp
             std::optional<net::FormRef> partner;
             std::optional<net::Vec3> lastPos;
         };
+
         std::map<net::PlayerId, Remote> _remote;
         std::uint64_t _lastTurnMs = 0;
     };

@@ -65,6 +65,7 @@ namespace fo4vrmp
             GearSync gear; // what their character wears and holds, and their gunshots
             std::uint64_t lastSpaceWarningMs = 0;
         };
+
         // the mirror test's character, kept as a player of its own
         static constexpr net::PlayerId MIRROR_PLAYER = static_cast<net::PlayerId>(net::MAX_PLAYERS);
 

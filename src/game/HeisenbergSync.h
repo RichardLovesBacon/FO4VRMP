@@ -95,6 +95,7 @@ namespace fo4vrmp
             std::array<std::optional<RemoteHeld>, 2> held; // left, right
             std::uint64_t lastMs = 0;
         };
+
         std::unordered_map<net::PlayerId, RemoteHands> _remoteHands;
         void driveHands(RemoteHands& hands);
 

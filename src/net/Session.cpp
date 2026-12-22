@@ -2,8 +2,8 @@
 
 #include <array>
 #include <chrono>
-#include <map>
 #include <enet/enet.h>
+#include <map>
 
 namespace fo4vrmp::net
 {
@@ -307,8 +307,8 @@ namespace fo4vrmp::net
             }
             if (event.data == REFUSED_FULL || event.data == REFUSED_NAME) {
                 stopRetrying = true;
-                events.push_back({ HOST_PLAYER,
-                    Refused{ event.data == REFUSED_FULL ? "the game is full" : "a player in the game has your name, '" + config.name + "': choose another" } });
+                events.push_back(
+                    { HOST_PLAYER, Refused{ event.data == REFUSED_FULL ? "the game is full" : "a player in the game has your name, '" + config.name + "': choose another" } });
             }
             dropServer(events, "the link to the host was lost");
         }
@@ -555,7 +555,6 @@ namespace fo4vrmp::net
     {
         sendReliable(unlocked);
     }
-
 
     bool Session::isRunning() const
     {

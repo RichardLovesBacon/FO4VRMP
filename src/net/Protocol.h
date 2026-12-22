@@ -378,8 +378,9 @@ namespace fo4vrmp::net
         friend bool operator==(const PlayerLeft&, const PlayerLeft&) = default;
     };
 
-    using Packet = std::variant<Hello, PoseFrame, Bye, ActorDamage, ActorKilled, RefPickedUp, ContainerItems, RefActivated, RefUnlocked, ActorStates, ActorSpawned, PlayerDamage,
-        BuildPlaced, BuildMoved, BuildRemoved, PlayerGear, PlayerFired, ItemDropped, WorldClock, PlayerTalking, RefMoved, HeldObjects, ObjectHit, Welcome, PlayerJoined, PlayerLeft>;
+    using Packet =
+        std::variant<Hello, PoseFrame, Bye, ActorDamage, ActorKilled, RefPickedUp, ContainerItems, RefActivated, RefUnlocked, ActorStates, ActorSpawned, PlayerDamage, BuildPlaced,
+            BuildMoved, BuildRemoved, PlayerGear, PlayerFired, ItemDropped, WorldClock, PlayerTalking, RefMoved, HeldObjects, ObjectHit, Welcome, PlayerJoined, PlayerLeft>;
 
     // `from` is the player it comes from, written in the header of every packet but a Hello
     std::vector<std::uint8_t> encode(const Packet& packet, PlayerId from = HOST_PLAYER);

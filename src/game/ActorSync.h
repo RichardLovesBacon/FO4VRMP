@@ -80,12 +80,14 @@ namespace fo4vrmp
         std::unordered_map<RE::TESFormID, Seen> _seen;
         std::unordered_map<RE::TESFormID, std::uint64_t> _spawnSentMs;
         std::uint64_t _nextStatesMs = 0;
+
         // each joined player's character, and its health as last seen
         struct StandInHealth
         {
             RE::TESFormID actor = 0;
             std::optional<float> health;
         };
+
         std::unordered_map<net::PlayerId, StandInHealth> _standInHealth;
 
         // joining game
