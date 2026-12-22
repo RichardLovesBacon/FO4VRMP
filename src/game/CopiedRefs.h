@@ -46,6 +46,5 @@ namespace fo4vrmp
         std::unordered_map<std::uint32_t, RE::TESFormID> _remoteToLocal;
         std::unordered_map<RE::TESFormID, std::uint32_t> _localToRemote;
         std::unordered_map<RE::TESFormID, RE::TESFormID> _localBase; // the base each copy had when added
-
     };
 }

@@ -236,8 +236,9 @@ namespace fo4vrmp
         const auto nowMs = GetTickCount64();
         if (nowMs >= _nextWalkLogMs) {
             if (_nextWalkLogMs != 0 && (_walkEvents || _topSpeed > 1.0f)) {
-                logger::info("RemoteAvatar: walk in the last 30 s: top speed {:.0f}, {} starts and stops; after the animation update its Speed was kept {} "
-                             "times, overwritten by the game {} times",
+                logger::info(
+                    "RemoteAvatar: walk in the last 30 s: top speed {:.0f}, {} starts and stops; after the animation update its Speed was kept {} "
+                    "times, overwritten by the game {} times",
                     _topSpeed,
                     _walkEvents,
                     _speedKept,
