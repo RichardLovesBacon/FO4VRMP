@@ -39,7 +39,13 @@ namespace fo4vrmp
         void clear();
 
     private:
+        // Whether this game's reference `local` is still the copy it was when added: a form ID of one that went may be
+        // given to a new reference, of another item, which isn't the copy
+        bool stillCopy(RE::TESFormID local) const;
+
         std::unordered_map<std::uint32_t, RE::TESFormID> _remoteToLocal;
         std::unordered_map<RE::TESFormID, std::uint32_t> _localToRemote;
+        std::unordered_map<RE::TESFormID, RE::TESFormID> _localBase; // the base each copy had when added
+
     };
 }

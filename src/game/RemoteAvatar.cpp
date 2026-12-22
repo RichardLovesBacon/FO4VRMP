@@ -1,5 +1,7 @@
 #include "RemoteAvatar.h"
 
+#include <Windows.h>
+
 #include <cmath>
 #include <format>
 #include <numbers>
@@ -86,6 +88,18 @@ namespace fo4vrmp
     {
         const auto actor = getActor();
         const auto root = actor ? actor->Get3D() : nullptr;
+        if (actor && root) {
+            // the game sets the animation's Speed from how the character moves by itself, which is not at all: given
+            // again after the animation update, as the joining game does for the host's characters
+            static const RE::BSFixedString SPEED{ "Speed" };
+            static const RE::BSFixedString DIRECTION{ "Direction" };
+            float speed = 0.0f;
+            if (actor->GetGraphVariableImplFloat(SPEED, speed)) {
+                ++(std::abs(speed - _speed) < 1.0f ? _speedKept : _speedOverwritten);
+            }
+            actor->SetGraphVariableFloat(SPEED, _speed);
+            actor->SetGraphVariableFloat(DIRECTION, _direction);
+        }
         if (!_bonePose || !root) {
             return;
         }
@@ -211,7 +225,30 @@ namespace fo4vrmp
         if (!_lastPose || pose.senderTimeMs != _lastPose->senderTimeMs) {
             _lastPose = pose;
         }
+        _direction = direction;
+        _topSpeed = (std::max)(_topSpeed, _speed);
+        const bool wasMoving = _walk.moving();
         actors::driveWalk(actor, _speed, direction, _walk, pose.senderTimeMs);
+        if (_walk.moving() != wasMoving) {
+            ++_walkEvents;
+        }
+
+        const auto nowMs = GetTickCount64();
+        if (nowMs >= _nextWalkLogMs) {
+            if (_nextWalkLogMs != 0 && (_walkEvents || _topSpeed > 1.0f)) {
+                logger::info("RemoteAvatar: walk in the last 30 s: top speed {:.0f}, {} starts and stops; after the animation update its Speed was kept {} "
+                             "times, overwritten by the game {} times",
+                    _topSpeed,
+                    _walkEvents,
+                    _speedKept,
+                    _speedOverwritten);
+            }
+            _nextWalkLogMs = nowMs + 30000;
+            _walkEvents = 0;
+            _speedKept = 0;
+            _speedOverwritten = 0;
+            _topSpeed = 0.0f;
+        }
     }
 
     void RemoteAvatar::despawn()

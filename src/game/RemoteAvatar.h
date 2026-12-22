@@ -62,6 +62,13 @@ namespace fo4vrmp
         // its motion, worked out from the poses, for its walk animation
         std::optional<net::PoseFrame> _lastPose;
         float _speed = 0.0f;
+        float _direction = 0.0f;
         net::WalkGate _walk;
+        // how its walk went, logged every 30 s: whether the game kept the Speed given to its animation
+        int _walkEvents = 0;
+        int _speedKept = 0;
+        int _speedOverwritten = 0;
+        float _topSpeed = 0.0f;
+        std::uint64_t _nextWalkLogMs = 0;
     };
 }
