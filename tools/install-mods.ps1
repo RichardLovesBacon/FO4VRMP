@@ -73,7 +73,8 @@ $GameVersion = '1.2.72'
 $DataFolderNames = @('f4se', 'meshes', 'textures', 'scripts', 'materials', 'sound', 'music', 'interface', 'strings',
     'mcm', 'vis', 'lodsettings', 'shadersfx', 'programs', 'video', 'tools', 'config')
 $PluginExtensions = @('.esp', '.esm', '.esl')
-$VrMaster = 'Fallout4_VR.esm'
+# the game loads its own masters itself: listed in plugins.txt as well, one loads twice and saves crash on load
+$GameMasters = @('Fallout4.esm', 'Fallout4_VR.esm')
 $ArchiveExtensions = @('.zip', '.7z', '.rar')
 # files at an archive's top that are about the mod, not part of it
 $SkipAtTop = @('fomod', 'docs', 'documentation', 'readme', 'images', 'screenshots', 'source', 'src')
@@ -255,15 +256,10 @@ function Enable-Plugins([string]$pluginsTxt, [string[]]$names) {
         New-Item -ItemType Directory -Path (Split-Path $pluginsTxt -Parent) -Force | Out-Null
     }
     $added = @()
-    # the game's own VR master first: a plugins.txt without it loads the plugins listed before it
-    if (@($lines | Where-Object { $_.TrimStart('*').Trim() -ieq $VrMaster }).Count -eq 0) {
-        $at = 0
-        while ($at -lt $lines.Count -and $lines[$at].TrimStart().StartsWith('#')) { $at++ }
-        $before = @(); if ($at -gt 0) { $before = $lines[0..($at - 1)] }
-        $after = @(); if ($at -lt $lines.Count) { $after = $lines[$at..($lines.Count - 1)] }
-        $lines = @($before) + @("*$VrMaster") + @($after)
-        $added += $VrMaster
-    }
+    # take out the game's own masters (an earlier version of this script added Fallout4_VR.esm)
+    $kept = @($lines | Where-Object { $GameMasters -notcontains $_.TrimStart('*').Trim() })
+    $changed = $kept.Count -ne $lines.Count
+    $lines = $kept
     foreach ($name in $names) {
         $present = $false
         for ($i = 0; $i -lt $lines.Count; $i++) {
@@ -274,7 +270,7 @@ function Enable-Plugins([string]$pluginsTxt, [string[]]$names) {
         }
         if (-not $present) { $lines += "*$name"; $added += $name }
     }
-    if ($added.Count -gt 0) { Set-Content -LiteralPath $pluginsTxt -Value $lines -Encoding ASCII }
+    if ($changed -or $added.Count -gt 0) { Set-Content -LiteralPath $pluginsTxt -Value $lines -Encoding ASCII }
     return $added
 }
 
@@ -480,13 +476,13 @@ function Invoke-SelfTest {
 
         $txt = Join-Path $base 'Fallout4VR\plugins.txt'
         New-Item -ItemType Directory -Path (Split-Path $txt) -Force | Out-Null
-        Set-Content -LiteralPath $txt -Value @('# comment', '*Other.esp', 'Mod.esp') -Encoding ASCII
+        Set-Content -LiteralPath $txt -Value @('# comment', '*Fallout4_VR.esm', '*Other.esp', 'Mod.esp') -Encoding ASCII
         $added = @(Enable-Plugins $txt @('Mod.esp', 'New.esp', 'Other.esp'))
         $lines = @(Get-Content $txt)
         Check ($lines -contains '*Mod.esp' -and $lines -notcontains 'Mod.esp') 'a disabled plugin is enabled'
         Check ($lines -contains '*New.esp' -and $lines -contains '*Other.esp' -and $lines -contains '# comment') 'others are kept, a new one is added'
-        Check ($lines[1] -eq "*$VrMaster") 'the VR master goes first, after the comments'
-        Check ($added.Count -eq 3) "only changed plugins are reported, and the VR master (got $($added.Count))"
+        Check (@($lines | Where-Object { $_ -like '*Fallout4_VR.esm' }).Count -eq 0) "the game's VR master is taken out of plugins.txt"
+        Check ($added.Count -eq 2) "only changed plugins are reported (got $($added.Count))"
         Check (Test-Path (Join-Path $script:BackupDir 'plugins.txt')) 'plugins.txt is backed up first'
     } finally {
         Remove-Item $base -Recurse -Force -ErrorAction SilentlyContinue
