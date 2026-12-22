@@ -4,10 +4,10 @@
 // Positions are in game units (1 unit is about 1.43 cm), in the game's world space (Z up).
 
 #include <algorithm>
-#include <cstdint>
-#include <optional>
 #include <array>
 #include <cmath>
+#include <cstdint>
+#include <optional>
 
 namespace fo4vrmp::net
 {
@@ -270,7 +270,10 @@ namespace fo4vrmp::net
             return false;
         }
 
-        bool moving() const { return _moving; }
+        bool moving() const
+        {
+            return _moving;
+        }
 
         void reset()
         {

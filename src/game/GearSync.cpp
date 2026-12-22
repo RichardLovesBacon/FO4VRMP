@@ -222,7 +222,8 @@ namespace fo4vrmp
         if (!sound) {
             if (!_noRemoteSoundLogged) {
                 _noRemoteSoundLogged = true;
-                logger::info("GearSync: the other player fired, but no sound was found for it (sent {}, stand-in's weapon {})", fired.sound ? forms::describe(*fired.sound) : "none",
+                logger::info("GearSync: the other player fired, but no sound was found for it (sent {}, stand-in's weapon {})",
+                    fired.sound ? forms::describe(*fired.sound) : "none",
                     _remoteWeapon ? std::format("{:08X}", _remoteWeapon->GetFormID()) : "none");
             }
             return;
