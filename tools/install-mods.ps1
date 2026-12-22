@@ -7,10 +7,11 @@
       F4SEVR (script extender)           required     downloaded from f4se.silverlock.org
       VR Address Library for F4SEVR      required     Nexus Mods 64879
       Mods Config FO4 VR (settings menu) recommended  Nexus Mods 110945
-      Buffout 4 NG (crash logs)          recommended  Nexus Mods 64880
+      Buffout 4 NG (crash logs)          recommended  GitHub releases of alandtse/Buffout4
       Heisenberg (hands physics)         optional     Nexus Mods 99105, with -WithHeisenberg
 
-    Nexus Mods only lets premium members download through its API. With a premium API key
+    F4SEVR and Buffout 4 come straight from their authors' own downloads. The rest are only on Nexus Mods,
+    which only lets premium members download through its API. With a premium API key
     (-NexusApiKey or the NEXUS_API_KEY environment variable) the script downloads everything itself.
     Without one it opens each mod's Files page in your browser: click "Manual download" there, and the
     script picks the file up from your Downloads folder when it finishes.
@@ -74,12 +75,12 @@ function Get-Mods {
     $mods = @(
         [pscustomobject]@{ Key = 'F4SEVR'; Name = 'F4SEVR (script extender)'; Kind = 'Direct'
             Url = 'https://f4se.silverlock.org/beta/f4sevr_0_6_21.7z'; NexusId = 0; FileHint = '' }
+        [pscustomobject]@{ Key = 'Buffout4'; Name = 'Buffout 4 NG (crash logs)'; Kind = 'GitHub'
+            Url = 'alandtse/Buffout4'; NexusId = 0; FileHint = '^Buffout4_NG-.*\.(7z|zip)$' }
         [pscustomobject]@{ Key = 'AddressLibrary'; Name = 'VR Address Library for F4SEVR'; Kind = 'Nexus'
             Url = ''; NexusId = 64879; FileHint = 'VR' }
         [pscustomobject]@{ Key = 'ModsConfig'; Name = 'Mods Config FO4 VR'; Kind = 'Nexus'
             Url = ''; NexusId = 110945; FileHint = 'VR' }
-        [pscustomobject]@{ Key = 'Buffout4'; Name = 'Buffout 4 NG (crash logs)'; Kind = 'Nexus'
-            Url = ''; NexusId = 64880; FileHint = 'VR' }
     )
     if ($WithHeisenberg) {
         $mods += [pscustomobject]@{ Key = 'Heisenberg'; Name = 'Heisenberg (hands physics)'; Kind = 'Nexus'
@@ -346,6 +347,16 @@ function Get-ModArchive($mod, [string]$workDir, [bool]$premium) {
         Save-Url $mod.Url $file
         return $file
     }
+    if ($mod.Kind -eq 'GitHub') {
+        # the latest release the author published, and its asset with the mod
+        $release = Invoke-RestMethod -Uri "https://api.github.com/repos/$($mod.Url)/releases/latest" -UserAgent $UserAgent
+        $asset = @($release.assets | Where-Object { $_.name -match $mod.FileHint }) | Select-Object -First 1
+        if (-not $asset) { throw "the latest release of $($mod.Url) ($($release.tag_name)) has no file matching $($mod.FileHint)" }
+        $file = Join-Path $workDir $asset.name
+        Write-Note "Downloading $($asset.name) ($($release.tag_name)) from github.com/$($mod.Url)"
+        Save-Url $asset.browser_download_url $file
+        return $file
+    }
     if ($premium) {
         $chosen = Select-NexusFile $mod
         $links = @(Invoke-Nexus "games/fallout4/mods/$($mod.NexusId)/files/$($chosen.file_id)/download_link.json")
@@ -381,7 +392,7 @@ function Install-Mod($mod, [string]$archive, [string]$workDir, [string]$game) {
             return @()
         }
     }
-    if ($Mo2ModsPath -and $mod.Kind -eq 'Nexus') {
+    if ($Mo2ModsPath -and $mod.Kind -ne 'Direct') {
         $target = Join-Path $Mo2ModsPath $mod.Name.Split('(')[0].Trim()
         $count = Copy-Tree $layout.Path $target $true
         Write-Note "Copied $count files to the MO2 mod folder $target. Tick it in MO2's left pane."

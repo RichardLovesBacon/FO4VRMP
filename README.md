@@ -39,7 +39,7 @@ Built on the [FO4 Common Framework](https://github.com/ArthurHub/FO4-CommonFrame
 Recommended:
 
 - [Mods Config FO4 VR](https://www.nexusmods.com/games/fallout4/mods/110945): the mod's settings in the game's menu
-- [Buffout 4 NG](https://www.nexusmods.com/fallout4/mods/64880) (its VR file): a crash log if the game crashes
+- [Buffout 4 NG](https://github.com/alandtse/Buffout4/releases): a crash log if the game crashes
 
 Optional: [Heisenberg](https://www.nexusmods.com/fallout4/mods/99105), to pick things up with your hands. Both players
 should have it, or neither.

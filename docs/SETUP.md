@@ -31,7 +31,8 @@ Buffout 4 NG, which writes a crash log if the game crashes. Add `-WithHeisenberg
 tools\install-mods.cmd -WithHeisenberg
 ```
 
-- Nexus Mods only lets premium members download through its API. With a premium API key (on nexusmods.com: your
+- F4SEVR and Buffout 4 come from their authors' own downloads. The Address Library, Mods Config and Heisenberg are only
+  on Nexus Mods, which only lets premium members download through its API. With a premium API key (on nexusmods.com: your
   account, then API keys), pass `-NexusApiKey <key>` and it downloads everything itself. Without one it opens each
   mod's Files page in your browser: click "Manual download" on the main file and it picks the file up from your
   Downloads folder when the download finishes.
@@ -48,7 +49,8 @@ By hand:
 3. **VR Address Library for F4SEVR**, from Nexus Mods (search for its name). Install it with your mod manager, or copy
    its `Data` folder into the game folder.
 4. Optional: **Mods Config FO4 VR**, which puts this mod's settings on a page in the game's menu.
-5. Optional: **Buffout 4 NG** (Nexus Mods 64880, its VR file), which writes a crash log to send me if the game crashes.
+5. Optional: **Buffout 4 NG** (<https://github.com/alandtse/Buffout4/releases>, the latest `Buffout4_NG` archive), which
+   writes a crash log to send me if the game crashes.
 6. Optional: **Heisenberg** (Nexus Mods 99105), for picking things up with your hands: see step 6d.
 
 ## 3. Get the code and build it
