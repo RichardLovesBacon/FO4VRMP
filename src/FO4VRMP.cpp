@@ -119,6 +119,7 @@ namespace fo4vrmp
     {
         game::showNotification(std::format("FO4VR Multiplayer {} loaded", Version::NAME));
         _world.registerSinks();
+        _destruct.registerSink();
         _talk.init();
         _hands.init();
         if (g_config.shareBuilding) {
@@ -136,6 +137,7 @@ namespace fo4vrmp
         _actors.forget();
         _nextStraySweepMs = 0;
         _world.clear();
+        _destruct.clear();
         _building.clearQueue();
         _gear.clearRemote();
         _gear.resend();
@@ -200,10 +202,12 @@ namespace fo4vrmp
             _world.update(_session, now);
             _hands.update(_session, _world, now);
             _hands.driveRemote(now);
+            _destruct.update(_session);
         } else {
             // what the player did while unlinked isn't sent later
             _world.clear();
             _hands.clear();
+            _destruct.clear();
         }
 
         if (_link.mode == Mode::Mirror && local) {
@@ -441,6 +445,8 @@ namespace fo4vrmp
             _hands.applyRemote(*moved);
         } else if (const auto* held = std::get_if<net::HeldObjects>(&event)) {
             _hands.applyRemote(*held, now);
+        } else if (const auto* hit = std::get_if<net::ObjectHit>(&event)) {
+            _destruct.applyRemote(*hit);
         } else if (const auto* clock = std::get_if<net::WorldClock>(&event)) {
             if (_link.mode == Mode::Join) {
                 _clock.applyRemote(*clock);

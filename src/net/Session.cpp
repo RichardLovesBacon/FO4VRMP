@@ -295,6 +295,11 @@ namespace fo4vrmp::net
         }
     }
 
+    void Session::sendObjectHit(const ObjectHit& hit)
+    {
+        sendReliable(hit);
+    }
+
     void Session::sendActorDamage(const ActorDamage& damage)
     {
         sendReliable(damage);

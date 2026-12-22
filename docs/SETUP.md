@@ -201,6 +201,8 @@ With the same save loaded and standing together:
   host's weather changes).
 - One harvests a plant (tato, corn, mutfruit): it is harvested for the other, who doesn't get the produce. The other
   player's character has to be in your world for this.
+- One shoots a car or an explosive barrel until it burns and blows up: it should burn and blow up for the other too
+  ("DestructSync: hit ..." in the shooter's log, "the other player hit ..." in the other's).
 
 The log says "the game's container events are coming" and "the game's activate events are coming" once each, as soon
 as the game sends any: if those lines are missing, the mod doesn't hear the game.

@@ -137,11 +137,14 @@ TEST_CASE("Session: host and join link up, trade names and poses, and see the ot
 
     const ItemDropped dropped{ { std::string(BUILT_BY_SENDER), 0xFF000ABC }, { "Fallout4.esm", 0x59B02 }, 3, { 1.0f, 2.0f, 3.0f } };
     const WorldClock clock{ 13.5f, FormRef{ "Fallout4.esm", 0x1F0EA } };
+    const ObjectHit hit{ { "Fallout4.esm", 0x0001F2A3 }, 18.5f };
     host.sendItemDropped(dropped);
     host.sendWorldClock(clock);
+    host.sendObjectHit(hit);
     REQUIRE(pumpUntil(host, join, hostEvents, joinEvents, [&] {
-        return find<WorldClock>(joinEvents) != nullptr;
+        return find<WorldClock>(joinEvents) != nullptr && find<ObjectHit>(joinEvents) != nullptr;
     }));
+    REQUIRE(*find<ObjectHit>(joinEvents) == hit);
     REQUIRE(*find<ItemDropped>(joinEvents) == dropped);
     REQUIRE(*find<WorldClock>(joinEvents) == clock);
 

@@ -25,8 +25,9 @@ Built on the [FO4 Common Framework](https://github.com/ArthurHub/FO4-CommonFrame
 - Characters kept where the host has them: one that drifts more than about 2 m in the joining player's game is moved
   back to the host's place
 - Shared world changes: items picked up, items taken from or put in containers, doors, harvested plants and picked locks
-- Made to work with [Heisenberg](https://www.nexusmods.com/fallout4/mods/99105): what you stash by hand is picked up in both
-  games, and what you put down or throw by hand ends up in the same place in both
+- Shared explosions: a car or barrel you shoot takes the same damage in the other game, so it burns and blows up there too
+- Made to work with [Heisenberg](https://www.nexusmods.com/fallout4/mods/99105): what you hold is seen in your hand, what
+  you stash by hand is picked up in both games, and what you put down or throw by hand ends up in the same place in both
 - A mirror test, and a `fakepeer` tool that plays a second player, for testing with one headset
 
 ## Requirements

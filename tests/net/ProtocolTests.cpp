@@ -238,9 +238,18 @@ TEST_CASE("Protocol: damaged world packets are dropped")
     REQUIRE_FALSE(decodeBytes(encode(ContainerItems{ ref, { "", 1 }, 2 })));
 }
 
-TEST_CASE("Protocol: version 11 adds the objects held by hand to version 10")
+TEST_CASE("Protocol: version 12 adds the objects held by hand and hits on objects to version 10")
 {
-    REQUIRE(PROTOCOL_VERSION == 11);
+    REQUIRE(PROTOCOL_VERSION == 12);
+}
+
+TEST_CASE("Protocol: a hit on an object survives encode and decode exactly")
+{
+    const ObjectHit hit{ { "Fallout4.esm", 0x0001F2A3 }, 18.5f };
+    REQUIRE(std::get<ObjectHit>(*decodeBytes(encode(hit))) == hit);
+    REQUIRE_FALSE(decodeBytes(encode(ObjectHit{ { "Fallout4.esm", 0x1 }, 0.0f })));
+    REQUIRE_FALSE(decodeBytes(encode(ObjectHit{ { "Fallout4.esm", 0x1 }, -3.0f })));
+    REQUIRE_FALSE(decodeBytes(encode(ObjectHit{ { "Fallout4.esm", 0x1 }, std::numeric_limits<float>::infinity() })));
 }
 
 TEST_CASE("Protocol: the objects held by hand survive encode and decode exactly")

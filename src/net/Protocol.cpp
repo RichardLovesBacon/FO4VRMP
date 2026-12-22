@@ -334,6 +334,10 @@ namespace fo4vrmp::net
                             w.vec3((*held)->angle);
                         }
                     }
+                } else if constexpr (std::is_same_v<T, ObjectHit>) {
+                    writeHeader(w, PacketType::ObjectHit);
+                    writeFormRef(w, p.ref);
+                    w.f32(p.damage);
                 } else if constexpr (std::is_same_v<T, PlayerFired>) {
                     writeHeader(w, PacketType::PlayerFired);
                     w.u8(p.shots);
@@ -590,6 +594,17 @@ namespace fo4vrmp::net
                 *held = object;
             }
             if (r.remaining() != 0) {
+                return std::nullopt;
+            }
+            return x;
+        }
+        case PacketType::ObjectHit: {
+            ObjectHit x;
+            if (!readFormRef(r, x.ref)) {
+                return std::nullopt;
+            }
+            x.damage = r.f32();
+            if (!r.ok() || r.remaining() != 0 || !std::isfinite(x.damage) || x.damage <= 0.0f) {
                 return std::nullopt;
             }
             return x;

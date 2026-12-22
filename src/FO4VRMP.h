@@ -6,6 +6,7 @@
 #include "game/ActorSync.h"
 #include "game/BuildSync.h"
 #include "game/ClockSync.h"
+#include "game/DestructSync.h"
 #include "game/EnemySync.h"
 #include "game/GearSync.h"
 #include "game/HeisenbergSync.h"
@@ -69,6 +70,7 @@ namespace fo4vrmp
         ClockSync _clock;
         TalkSync _talk;
         HeisenbergSync _hands;
+        DestructSync _destruct;
 
         LinkSettings _link;
         std::string _peerName;

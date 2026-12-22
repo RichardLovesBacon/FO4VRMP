@@ -17,7 +17,7 @@
 namespace fo4vrmp::net
 {
     inline constexpr std::uint32_t PROTOCOL_MAGIC = 0x504D5646; // "FVMP" read as little-endian
-    inline constexpr std::uint8_t PROTOCOL_VERSION = 11;
+    inline constexpr std::uint8_t PROTOCOL_VERSION = 12;
     inline constexpr std::size_t MAX_NAME_LENGTH = 32;
     inline constexpr std::size_t MAX_PLUGIN_LENGTH = 255;
     inline constexpr std::size_t MAX_ACTOR_STATES = 32; // per packet: about 1.3 KB, under one UDP datagram
@@ -47,6 +47,7 @@ namespace fo4vrmp::net
         PlayerTalking = 20, // reliable, on a change: who the sender's player is in a conversation with
         RefMoved = 21, // reliable: the sender's player put down or threw a world object by hand, and it came to rest
         HeldObjects = 22, // unreliable, while the sender's player holds world objects by hand: where they are
+        ObjectHit = 23, // reliable: the sender's player hit an object that can be destroyed (a car, a barrel)
     };
 
     struct Hello
@@ -319,8 +320,18 @@ namespace fo4vrmp::net
         friend bool operator==(const HeldObjects&, const HeldObjects&) = default;
     };
 
+    // The sender's player did `damage` to `ref`, an object that can be destroyed (one that burns or blows up, such as a
+    // car), so it takes the same damage, and goes through the same stages, in the other game
+    struct ObjectHit
+    {
+        FormRef ref;
+        float damage = 0.0f;
+
+        friend bool operator==(const ObjectHit&, const ObjectHit&) = default;
+    };
+
     using Packet = std::variant<Hello, PoseFrame, Bye, ActorDamage, ActorKilled, RefPickedUp, ContainerItems, RefActivated, RefUnlocked, ActorStates, ActorSpawned, PlayerDamage,
-        BuildPlaced, BuildMoved, BuildRemoved, PlayerGear, PlayerFired, ItemDropped, WorldClock, PlayerTalking, RefMoved, HeldObjects>;
+        BuildPlaced, BuildMoved, BuildRemoved, PlayerGear, PlayerFired, ItemDropped, WorldClock, PlayerTalking, RefMoved, HeldObjects, ObjectHit>;
 
     std::vector<std::uint8_t> encode(const Packet& packet);
 
