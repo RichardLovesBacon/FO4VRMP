@@ -87,6 +87,7 @@ namespace fo4vrmp
             net::Vec3 pos;
             net::Vec3 angle;
         };
+
         std::array<std::optional<RemoteHeld>, 2> _remoteHeld; // left, right
         std::uint64_t _remoteHeldMs = 0;
         bool _firstHeldLogged = false;
