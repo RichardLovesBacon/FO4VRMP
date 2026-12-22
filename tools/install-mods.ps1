@@ -58,6 +58,12 @@ $ProgressPreference = 'SilentlyContinue'
 Set-StrictMode -Version 2.0
 [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
 
+# Names given as "a,b": through `powershell -File` (and install-mods.cmd) a list arrives as one string
+function Split-List([string[]]$values) {
+    return @($values | ForEach-Object { $_ -split ',' } | ForEach-Object { $_.Trim() } | Where-Object { $_ })
+}
+$Skip = Split-List $Skip
+
 $UserAgent = 'FO4VRMP-mod-installer/1.0'
 $SteamAppId = '611660'
 $GameVersion = '1.2.72'
@@ -453,6 +459,9 @@ function Invoke-SelfTest {
         Check (Test-Path "$game\FO4VRMP-backup\test\Data\Scripts\F4SE.pex") 'a replaced file is backed up first'
         Check (-not (Test-Path "$game\readme.txt")) 'readmes stay out of the game folder'
         Check (@(Get-Content $script:InstallLog).Count -eq 3) 'each copied file is logged'
+
+        $list = @(Split-List @('F4SEVR,AddressLibrary', ' ModsConfig '))
+        Check ($list.Count -eq 3 -and $list[1] -eq 'AddressLibrary' -and $list[2] -eq 'ModsConfig') '-Skip a,b names each mod'
 
         $txt = Join-Path $base 'Fallout4VR\plugins.txt'
         New-Item -ItemType Directory -Path (Split-Path $txt) -Force | Out-Null
