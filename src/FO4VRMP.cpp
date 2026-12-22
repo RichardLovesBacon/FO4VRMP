@@ -199,6 +199,7 @@ namespace fo4vrmp
         if (g_config.shareWorld && _session.isConnected()) {
             _world.update(_session, now);
             _hands.update(_session, _world, now);
+            _hands.driveRemote(now);
         } else {
             // what the player did while unlinked isn't sent later
             _world.clear();
@@ -438,6 +439,8 @@ namespace fo4vrmp
             _world.applyRemote(*dropped);
         } else if (const auto* moved = std::get_if<net::RefMoved>(&event)) {
             _hands.applyRemote(*moved);
+        } else if (const auto* held = std::get_if<net::HeldObjects>(&event)) {
+            _hands.applyRemote(*held, now);
         } else if (const auto* clock = std::get_if<net::WorldClock>(&event)) {
             if (_link.mode == Mode::Join) {
                 _clock.applyRemote(*clock);

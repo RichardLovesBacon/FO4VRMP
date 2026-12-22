@@ -274,6 +274,43 @@ function Enable-Plugins([string]$pluginsTxt, [string[]]$names) {
     return $added
 }
 
+# FRIK replaces files the game has in its archives (the player's skeleton): without archive invalidation, the game
+# keeps its own and crashes on a new game or a save load. Sets [Archive] bInvalidateOlderFiles=1 and
+# sResourceDataDirsFinal= in Fallout4Custom.ini, keeping the rest; returns whether it changed the file.
+function Set-ArchiveInvalidation([string]$ini) {
+    $wanted = @('bInvalidateOlderFiles=1', 'sResourceDataDirsFinal=')
+    $lines = @()
+    if (Test-Path -LiteralPath $ini) {
+        $lines = @(Get-Content -LiteralPath $ini)
+    } else {
+        New-Item -ItemType Directory -Path (Split-Path $ini -Parent) -Force | Out-Null
+    }
+    $out = New-Object System.Collections.Generic.List[string]
+    $inArchive = $false
+    $seen = $false
+    foreach ($line in $lines) {
+        if ($line -match '^\s*\[(.+)\]\s*$') {
+            if ($inArchive) { $wanted | ForEach-Object { $out.Add($_) } }
+            $inArchive = $Matches[1].Trim() -ieq 'Archive'
+            if ($inArchive) { $seen = $true }
+            $out.Add($line)
+            continue
+        }
+        if ($inArchive -and $line -match '^\s*(bInvalidateOlderFiles|sResourceDataDirsFinal)\s*=') { continue }
+        $out.Add($line)
+    }
+    if ($inArchive) { $wanted | ForEach-Object { $out.Add($_) } }
+    if (-not $seen) { $out.Add('[Archive]'); $wanted | ForEach-Object { $out.Add($_) } }
+    if (($out -join "`n") -ceq ($lines -join "`n")) { return $false }
+    if ((Test-Path -LiteralPath $ini) -and $script:BackupDir) {
+        if (-not (Test-Path $script:BackupDir)) { New-Item -ItemType Directory -Path $script:BackupDir -Force | Out-Null }
+        $backup = Join-Path $script:BackupDir 'Fallout4Custom.ini'
+        if (-not (Test-Path -LiteralPath $backup)) { Copy-Item -LiteralPath $ini -Destination $backup }
+    }
+    Set-Content -LiteralPath $ini -Value $out -Encoding ASCII
+    return $true
+}
+
 # ---------------------------------------------------------------------------------------------------------------
 # Downloading
 
@@ -484,6 +521,22 @@ function Invoke-SelfTest {
         Check (@($lines | Where-Object { $_ -like '*Fallout4_VR.esm' }).Count -eq 0) "the game's VR master is taken out of plugins.txt"
         Check ($added.Count -eq 2) "only changed plugins are reported (got $($added.Count))"
         Check (Test-Path (Join-Path $script:BackupDir 'plugins.txt')) 'plugins.txt is backed up first'
+
+        $ini = Join-Path $base 'My Games\Fallout4VR\Fallout4Custom.ini'
+        New-Item -ItemType Directory -Path (Split-Path $ini) -Force | Out-Null
+        Set-Content -LiteralPath $ini -Value @('[Display]', 'iLocation X=1180', '[Archive]', 'bInvalidateOlderFiles=0', 'sStartingConsoleCommand=x', '[General]', 'a=1') -Encoding ASCII
+        Check (Set-ArchiveInvalidation $ini) 'archive invalidation is set in an ini that has it off'
+        $lines = @(Get-Content $ini)
+        Check ($lines -contains 'bInvalidateOlderFiles=1' -and $lines -notcontains 'bInvalidateOlderFiles=0' -and $lines -contains 'sResourceDataDirsFinal=') 'the two [Archive] lines are set'
+        $archiveAt = [array]::IndexOf($lines, '[Archive]')
+        Check ($archiveAt -ge 0 -and [array]::IndexOf($lines, 'bInvalidateOlderFiles=1') -gt $archiveAt -and [array]::IndexOf($lines, 'bInvalidateOlderFiles=1') -lt [array]::IndexOf($lines, '[General]')) 'they go in the [Archive] section'
+        Check ($lines -contains 'iLocation X=1180' -and $lines -contains 'sStartingConsoleCommand=x' -and $lines -contains 'a=1') 'the ini keeps its other lines'
+        Check (Test-Path (Join-Path $script:BackupDir 'Fallout4Custom.ini')) 'the ini is backed up first'
+        Check (-not (Set-ArchiveInvalidation $ini)) 'an ini already set is left alone'
+        $fresh = Join-Path $base 'My Games\Other\Fallout4Custom.ini'
+        Check (Set-ArchiveInvalidation $fresh) 'a missing ini is made'
+        $lines = @(Get-Content $fresh)
+        Check ($lines.Count -eq 3 -and $lines[0] -eq '[Archive]') 'with just the [Archive] section'
     } finally {
         Remove-Item $base -Recurse -Force -ErrorAction SilentlyContinue
         $script:BackupDir = $null
@@ -525,6 +578,7 @@ if (@($mods | Where-Object { $_.Kind -eq 'Nexus' }).Count -gt 0) { $premium = Te
 
 $plugins = @()
 $done = @()
+$doneKeys = @()
 $left = @()
 try {
     foreach ($mod in $mods) {
@@ -533,6 +587,7 @@ try {
             $archive = Get-ModArchive $mod $workDir $premium
             $plugins += @(Install-Mod $mod $archive $workDir $GamePath)
             $done += $mod.Name
+            $doneKeys += $mod.Key
         } catch {
             Write-Warn "Not installed: $($_.Exception.Message)"
             $left += $mod.Name
@@ -542,6 +597,10 @@ try {
         $txt = Join-Path $env:LOCALAPPDATA 'Fallout4VR\plugins.txt'
         $added = @(Enable-Plugins $txt $plugins)
         if ($added.Count -gt 0) { Write-Note "Turned on in plugins.txt: $($added -join ', ')" }
+    }
+    if ($doneKeys -contains 'FRIK') {
+        $ini = Join-Path ([Environment]::GetFolderPath('MyDocuments')) 'My Games\Fallout4VR\Fallout4Custom.ini'
+        if (Set-ArchiveInvalidation $ini) { Write-Note "Turned on archive invalidation, which FRIK needs, in $ini" }
     }
 } finally {
     Remove-Item $workDir -Recurse -Force -ErrorAction SilentlyContinue

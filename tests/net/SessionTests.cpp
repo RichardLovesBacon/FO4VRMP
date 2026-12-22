@@ -115,10 +115,13 @@ TEST_CASE("Session: host and join link up, trade names and poses, and see the ot
     join.sendBuild(removed);
     const RefMoved byHand{ { "Fallout4.esm", 0x0001F2A3 }, { 7.0f, 8.0f, 9.0f }, { 0.0f, 0.5f, 0.0f } };
     join.sendRefMoved(byHand);
+    const HeldObjects held{ std::nullopt, HeldObject{ { "Fallout4.esm", 0x0001F2A3 }, { 1.0f, 2.0f, 3.0f }, { 0.0f, 0.0f, 0.25f } } };
+    join.sendHeldObjects(held);
     REQUIRE(pumpUntil(host, join, hostEvents, joinEvents, [&] {
-        return find<BuildRemoved>(hostEvents) != nullptr && find<RefMoved>(hostEvents) != nullptr;
+        return find<BuildRemoved>(hostEvents) != nullptr && find<RefMoved>(hostEvents) != nullptr && find<HeldObjects>(hostEvents) != nullptr;
     }));
     REQUIRE(*find<RefMoved>(hostEvents) == byHand);
+    REQUIRE(*find<HeldObjects>(hostEvents) == held);
     REQUIRE(*find<BuildPlaced>(hostEvents) == placed);
     REQUIRE(*find<BuildMoved>(hostEvents) == moved);
     REQUIRE(*find<BuildRemoved>(hostEvents) == removed);

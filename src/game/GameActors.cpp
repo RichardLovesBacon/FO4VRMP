@@ -91,6 +91,21 @@ namespace fo4vrmp::actors
         if (!actor) {
             return nullptr;
         }
+        // a gun's shot is picked by its keywords (its mods', such as a suppressor's) from a sound keyword mapping, which
+        // the weapon in hand keeps in its equipped data: most guns have no attack sound of their own
+        const auto process = actor->currentProcess;
+        const auto middleHigh = process ? process->middleHigh : nullptr;
+        if (middleHigh) {
+            for (const auto& item : middleHigh->equippedItems) {
+                if (!item.item.object || item.item.object->GetFormType() != RE::ENUM_FORM_ID::kWEAP || !item.data) {
+                    continue;
+                }
+                const auto data = static_cast<const RE::EquippedWeaponData*>(item.data.get());
+                if (data->attackSoundData && data->attackSoundData->descriptor) {
+                    return data->attackSoundData->descriptor;
+                }
+            }
+        }
         const auto current = actor->GetCurrentWeapon(RE::BGSEquipIndex{ 0 });
         const auto weapon = current.object ? current.object->As<RE::TESObjectWEAP>() : nullptr;
         if (!weapon) {

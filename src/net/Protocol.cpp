@@ -324,6 +324,16 @@ namespace fo4vrmp::net
                     if (p.npc) {
                         writeFormRef(w, *p.npc);
                     }
+                } else if constexpr (std::is_same_v<T, HeldObjects>) {
+                    writeHeader(w, PacketType::HeldObjects);
+                    w.u8(static_cast<std::uint8_t>((p.left ? 1 : 0) | (p.right ? 2 : 0)));
+                    for (const auto* held : { &p.left, &p.right }) {
+                        if (*held) {
+                            writeFormRef(w, (*held)->ref);
+                            w.vec3((*held)->pos);
+                            w.vec3((*held)->angle);
+                        }
+                    }
                 } else if constexpr (std::is_same_v<T, PlayerFired>) {
                     writeHeader(w, PacketType::PlayerFired);
                     w.u8(p.shots);
@@ -552,6 +562,32 @@ namespace fo4vrmp::net
                     return std::nullopt;
                 }
                 x.weather = weather;
+            }
+            if (r.remaining() != 0) {
+                return std::nullopt;
+            }
+            return x;
+        }
+        case PacketType::HeldObjects: {
+            HeldObjects x;
+            const std::uint8_t hands = r.u8();
+            if (!r.ok() || hands > 3) {
+                return std::nullopt;
+            }
+            for (auto [held, bit] : { std::pair{ &x.left, 1 }, std::pair{ &x.right, 2 } }) {
+                if ((hands & bit) == 0) {
+                    continue;
+                }
+                HeldObject object;
+                if (!readFormRef(r, object.ref)) {
+                    return std::nullopt;
+                }
+                object.pos = r.vec3();
+                object.angle = r.vec3();
+                if (!r.ok() || !isFinite(object.pos) || !isFinite(object.angle)) {
+                    return std::nullopt;
+                }
+                *held = object;
             }
             if (r.remaining() != 0) {
                 return std::nullopt;

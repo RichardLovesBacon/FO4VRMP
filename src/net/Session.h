@@ -58,7 +58,7 @@ namespace fo4vrmp::net
         // the world (RefPickedUp, ContainerItems, RefActivated, RefUnlocked), and from the host, its actors (ActorStates,
         // ActorSpawned) and the hurt our character there took (PlayerDamage)
         using Event = std::variant<Connected, Disconnected, PoseReceived, VersionMismatch, ActorDamage, ActorKilled, RefPickedUp, ContainerItems, RefActivated, RefUnlocked,
-            ActorStates, ActorSpawned, PlayerDamage, BuildPlaced, BuildMoved, BuildRemoved, PlayerGear, PlayerFired, ItemDropped, WorldClock, PlayerTalking, RefMoved>;
+            ActorStates, ActorSpawned, PlayerDamage, BuildPlaced, BuildMoved, BuildRemoved, PlayerGear, PlayerFired, ItemDropped, WorldClock, PlayerTalking, RefMoved, HeldObjects>;
 
         Session();
         ~Session();
@@ -102,6 +102,8 @@ namespace fo4vrmp::net
         void sendWorldClock(const WorldClock& clock);
         void sendPlayerTalking(const PlayerTalking& talking);
         void sendRefMoved(const RefMoved& moved);
+        // unreliable, on a channel of its own: a late one is dropped
+        void sendHeldObjects(const HeldObjects& held);
 
         bool isRunning() const;
         // A link is up and the other player has said hello

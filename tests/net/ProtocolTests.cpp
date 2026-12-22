@@ -238,9 +238,19 @@ TEST_CASE("Protocol: damaged world packets are dropped")
     REQUIRE_FALSE(decodeBytes(encode(ContainerItems{ ref, { "", 1 }, 2 })));
 }
 
-TEST_CASE("Protocol: version 10 adds the gunshot's sound to version 9")
+TEST_CASE("Protocol: version 11 adds the objects held by hand to version 10")
 {
-    REQUIRE(PROTOCOL_VERSION == 10);
+    REQUIRE(PROTOCOL_VERSION == 11);
+}
+
+TEST_CASE("Protocol: the objects held by hand survive encode and decode exactly")
+{
+    const HeldObject apple{ { "Fallout4.esm", 0x0001F2A3 }, { 10.0f, -20.0f, 30.5f }, { 0.0f, 0.5f, 1.5f } };
+    const HeldObject pipe{ { "#sender", 0xFF0010A8 }, { 1.0f, 2.0f, 3.0f }, { -1.0f, 0.0f, 3.0f } };
+    for (const auto& held : { HeldObjects{}, HeldObjects{ apple, std::nullopt }, HeldObjects{ std::nullopt, pipe }, HeldObjects{ apple, pipe } }) {
+        REQUIRE(std::get<HeldObjects>(*decodeBytes(encode(held))) == held);
+    }
+    REQUIRE_FALSE(decodeBytes(encode(HeldObjects{ std::nullopt, HeldObject{ { "Fallout4.esm", 0x1 }, { std::numeric_limits<float>::quiet_NaN(), 0.0f, 0.0f }, {} } })));
 }
 
 TEST_CASE("Protocol: an object moved by hand survives encode and decode exactly")

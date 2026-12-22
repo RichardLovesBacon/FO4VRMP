@@ -41,6 +41,8 @@ tools\install-mods.cmd -WithHeisenberg
 - It backs up any file it replaces to `FO4VRMP-backup` in the game folder and lists what it copied in
   `FO4VRMP-mod-install.log`. A mod with an installer that asks questions is left for your mod manager; it says which.
 - `-Skip Buffout4` (or `F4SEVR`, `AddressLibrary`, `ModsConfig`) leaves one out, if you already have it.
+- With FRIK it also turns on archive invalidation in `Documents\My Games\Fallout4VR\Fallout4Custom.ini` (step 6), backing
+  the file up first.
 
 By hand:
 
@@ -53,7 +55,15 @@ By hand:
 5. Optional: **Buffout 4 NG** (<https://github.com/alandtse/Buffout4/releases>, the latest `Buffout4_NG` archive), which
    writes a crash log to send me if the game crashes.
 6. Optional: **Heisenberg** (Nexus Mods 99105), for picking things up with your hands, with **FRIK**
-   (<https://github.com/rollingrock/Fallout-4-VR-Body/releases>), which it needs: see step 6d.
+   (<https://github.com/rollingrock/Fallout-4-VR-Body/releases>), which it needs: see step 6d. FRIK needs archive
+   invalidation, or the game crashes on a new game or a save load: in `Documents\My Games\Fallout4VR\Fallout4Custom.ini`
+   (make it if it isn't there), put these lines under `[Archive]`:
+
+   ```ini
+   [Archive]
+   bInvalidateOlderFiles=1
+   sResourceDataDirsFinal=
+   ```
 
 ## 3. Get the code and build it
 
@@ -228,8 +238,10 @@ Heisenberg isn't installed or gave no API, objects moved by hand aren't shared, 
 
 1. Pick an item up off a table with your hand and put it on your body to stash it: it should go from the other
    player's game too (the log says "WorldSync: picked up").
-2. Pick something up, put it down somewhere else (or throw it) and let go: about a second after it stops, it should
-   jump to the same place in the other game ("HeisenbergSync: put down ... by hand").
+2. Pick something up and hold it: the other player should see it in your character's hand, following it ("HeisenbergSync:
+   holding ... by hand" in your log, "the other player holds ..." in theirs).
+3. Put it down somewhere else (or throw it) and let go: about a second after it stops, it should jump to the same place
+   in the other game ("HeisenbergSync: put down ... by hand").
 3. Try both of you at once, and check nothing grabs the other player's character oddly.
 
 What's held in a hand isn't shown to the other player while it's held; only where it ends up is shared. If the game

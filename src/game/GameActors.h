@@ -23,8 +23,8 @@ namespace fo4vrmp::actors
     // restart the walk. Returns false when the graph refused an event.
     bool driveWalk(RE::Actor* actor, float speed, float direction, net::WalkGate& walk, std::uint64_t nowMs);
 
-    // The sound `actor`'s weapon in hand makes when it fires: its instance's (which the weapon's mods, such as its
-    // receiver, set), else its base record's; null for none or no weapon
+    // The sound `actor`'s weapon in hand makes when it fires: the one its sound keyword mapping gives (set up when the
+    // weapon is drawn or first fires), else its instance's, else its base record's; null for none or no weapon
     RE::BGSSoundDescriptorForm* attackSoundOf(RE::Actor* actor);
 
     // Hides an actor, or shows it again

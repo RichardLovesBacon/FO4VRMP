@@ -3,6 +3,7 @@
 #include <array>
 #include <cstdint>
 #include <mutex>
+#include <optional>
 #include <unordered_map>
 #include <vector>
 
@@ -19,6 +20,8 @@ namespace fo4vrmp
      * - An object stashed by hand counts as picked up, through WorldSync, even if Heisenberg added it to the inventory
      *   without the usual container event. When the event comes too, WorldSync sends the pickup only once.
      * - A world object put down or thrown by hand is moved to where it came to rest in the other game too (RefMoved).
+ * - While a hand holds a world object the other game also has, where it is goes to the other game several times a
+ *   second (HeldObjects), which holds its copy there, so it is seen in the other player's hand.
      *
      * Without Heisenberg it does nothing. Uses only Heisenberg's public API (revision 1): the grabbed, dropped and
      * stashed callbacks. Game thread only (Heisenberg calls its callbacks on the game's main thread).
@@ -40,10 +43,17 @@ namespace fo4vrmp
         // The other player put `moved.ref` down by hand: moved there here too
         void applyRemote(const net::RefMoved& moved);
 
+        // What the other player holds by hand now
+        void applyRemote(const net::HeldObjects& held, std::uint64_t nowMs);
+        // Each frame: holds the objects in the other player's hands where they last were
+        void driveRemote(std::uint64_t nowMs);
+
         // Forget objects not yet at rest, as on a new link or a load
         void clear();
 
     private:
+        void sendHeld(net::Session& session, const std::array<RE::TESFormID, 2>& held, std::uint64_t nowMs);
+
         static void onGrabbed(bool isLeft, RE::TESObjectREFR* ref);
         static void onDropped(bool isLeft, RE::TESObjectREFR* ref);
         static void onStashed(bool isLeft, RE::TESForm* form);
@@ -65,6 +75,23 @@ namespace fo4vrmp
         std::vector<RE::TESFormID> _stashed;
 
         std::unordered_map<RE::TESFormID, Settling> _settling;
+
+        // what the player holds, sent
+        std::uint64_t _nextHeldSendMs = 0;
+        int _emptySendsLeft = 0;
+
+        // what the other player holds: the copy here, and where it is to be
+        struct RemoteHeld
+        {
+            RE::TESFormID local = 0;
+            net::Vec3 pos;
+            net::Vec3 angle;
+        };
+        std::array<std::optional<RemoteHeld>, 2> _remoteHeld; // left, right
+        std::uint64_t _remoteHeldMs = 0;
+        bool _firstHeldLogged = false;
+        bool _firstRemoteHeldLogged = false;
+        bool _missingHeldLogged = false;
         bool _firstStashLogged = false;
         bool _firstMoveLogged = false;
     };

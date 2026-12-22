@@ -1,8 +1,10 @@
 #include "RemoteAvatar.h"
 
 #include <cmath>
+#include <format>
 #include <numbers>
 
+#include "core/game/Console.h"
 #include "core/game/PlayerNodes.h"
 #include "game/Convert.h"
 #include "game/GameActors.h"
@@ -12,6 +14,12 @@ namespace fo4vrmp
 {
     namespace
     {
+        // Fallout4.esm's PlayerFaction: the character is in it, so what fights the player fights it too
+        constexpr RE::TESFormID PLAYER_FACTION_FORM_ID = 0x0001C21C;
+        // health the character is given on top of its own, so a burst of fire doesn't kill it before the health it
+        // loses is given back (the host sends that loss to the other player, whose health it is)
+        constexpr int EXTRA_HEALTH = 10000;
+
         // Turns `node` so its world rotation is `world`, by setting its local rotation under its parent, and updates
         // the world transforms of it and its children
         void setWorldRotation(RE::NiAVObject* node, const net::Quat& world)
@@ -56,6 +64,12 @@ namespace fo4vrmp
         }
 
         auto actor = getActor();
+        if (actor && actor->IsDead(false)) {
+            // killed anyway: placed again, rather than its body slid about
+            logger::info("RemoteAvatar: {:08X} died here, so it is placed again", actor->GetFormID());
+            despawn();
+            return;
+        }
         if (!actor) {
             actor = spawn(*pose, settings);
             if (!actor) {
@@ -156,6 +170,12 @@ namespace fo4vrmp
 
         // it is moved by the mod: its own AI would walk it away
         actor->SetRestrained(true);
+        const auto id = actor->GetFormID();
+        game::console::executeCommand(std::format("{:08X}.ModAV Health {}", id, EXTRA_HEALTH));
+        const auto faction = RE::TESForm::GetFormByID(PLAYER_FACTION_FORM_ID);
+        if (faction && faction->GetFormType() == RE::ENUM_FORM_ID::kFACT) {
+            game::console::executeCommand(std::format("{:08X}.AddToFaction {:X} 0", id, PLAYER_FACTION_FORM_ID));
+        }
         _failedBase.reset();
         _boneTreeFound.reset();
         logger::info("RemoteAvatar: placed {:08X} at ({:.0f}, {:.0f}, {:.0f})", actor->GetFormID(), position.x, position.y, position.z);

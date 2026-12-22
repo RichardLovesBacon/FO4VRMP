@@ -17,7 +17,7 @@
 namespace fo4vrmp::net
 {
     inline constexpr std::uint32_t PROTOCOL_MAGIC = 0x504D5646; // "FVMP" read as little-endian
-    inline constexpr std::uint8_t PROTOCOL_VERSION = 10;
+    inline constexpr std::uint8_t PROTOCOL_VERSION = 11;
     inline constexpr std::size_t MAX_NAME_LENGTH = 32;
     inline constexpr std::size_t MAX_PLUGIN_LENGTH = 255;
     inline constexpr std::size_t MAX_ACTOR_STATES = 32; // per packet: about 1.3 KB, under one UDP datagram
@@ -46,6 +46,7 @@ namespace fo4vrmp::net
         WorldClock = 19, // reliable, from the host every few seconds: its time of day and weather
         PlayerTalking = 20, // reliable, on a change: who the sender's player is in a conversation with
         RefMoved = 21, // reliable: the sender's player put down or threw a world object by hand, and it came to rest
+        HeldObjects = 22, // unreliable, while the sender's player holds world objects by hand: where they are
     };
 
     struct Hello
@@ -297,8 +298,29 @@ namespace fo4vrmp::net
         friend bool operator==(const RefMoved&, const RefMoved&) = default;
     };
 
+    // A world object in one of the sender's player's hands, where its 3D is now: `angle` is its rotation as
+    // NiMatrix3::ToEulerAnglesXYZ gives it, turned back with FromEulerAnglesXYZ
+    struct HeldObject
+    {
+        FormRef ref;
+        Vec3 pos;
+        Vec3 angle;
+
+        friend bool operator==(const HeldObject&, const HeldObject&) = default;
+    };
+
+    // What the sender's player holds by hand (Heisenberg): sent several times a second while either hand holds a world
+    // object, and a few times with nothing once both let go
+    struct HeldObjects
+    {
+        std::optional<HeldObject> left;
+        std::optional<HeldObject> right;
+
+        friend bool operator==(const HeldObjects&, const HeldObjects&) = default;
+    };
+
     using Packet = std::variant<Hello, PoseFrame, Bye, ActorDamage, ActorKilled, RefPickedUp, ContainerItems, RefActivated, RefUnlocked, ActorStates, ActorSpawned, PlayerDamage,
-        BuildPlaced, BuildMoved, BuildRemoved, PlayerGear, PlayerFired, ItemDropped, WorldClock, PlayerTalking, RefMoved>;
+        BuildPlaced, BuildMoved, BuildRemoved, PlayerGear, PlayerFired, ItemDropped, WorldClock, PlayerTalking, RefMoved, HeldObjects>;
 
     std::vector<std::uint8_t> encode(const Packet& packet);
 

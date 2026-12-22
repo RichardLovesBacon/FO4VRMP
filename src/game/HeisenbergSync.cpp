@@ -22,6 +22,13 @@ namespace fo4vrmp
         constexpr std::uint64_t LONGEST_SETTLE_MS = 8000;
         // game units an object may move between two frames and still count as still
         constexpr float STILL_DISTANCE = 0.5f;
+        // what the player holds is sent this often, and with nothing a few times once they let go
+        constexpr std::uint64_t HELD_SEND_MS = 50;
+        constexpr int EMPTY_SENDS = 3;
+        // an object the other player held, not heard of for this long, is let go
+        constexpr std::uint64_t REMOTE_HELD_TIMEOUT_MS = 500;
+        // how far an object held by the other player moves toward where they hold it each frame
+        constexpr float HELD_FOLLOW = 0.5f;
 
         using GrabbedCallback = void (*)(bool isLeft, RE::TESObjectREFR* grabbedRefr);
         using DroppedCallback = void (*)(bool isLeft, RE::TESObjectREFR* droppedRefr);
@@ -165,6 +172,7 @@ namespace fo4vrmp
             stashed.swap(_stashed);
             held = _held;
         }
+        sendHeld(session, held, nowMs);
 
         for (const auto formId : stashed) {
             _settling.erase(formId);
@@ -213,6 +221,97 @@ namespace fo4vrmp
         }
     }
 
+    void HeisenbergSync::sendHeld(net::Session& session, const std::array<RE::TESFormID, 2>& held, const std::uint64_t nowMs)
+    {
+        if (nowMs < _nextHeldSendMs) {
+            return;
+        }
+        _nextHeldSendMs = nowMs + HELD_SEND_MS;
+
+        net::HeldObjects message;
+        for (int hand = 0; hand < 2; ++hand) {
+            const auto ref = movableRef(held[hand]);
+            const auto object = ref ? ref->Get3D() : nullptr;
+            const auto name = object ? CopiedRefs::get().nameOf(held[hand]) : std::nullopt;
+            if (!name) {
+                continue;
+            }
+            net::HeldObject sent{ *name, { object->world.translate.x, object->world.translate.y, object->world.translate.z }, {} };
+            object->world.rotate.ToEulerAnglesXYZ(sent.angle.x, sent.angle.y, sent.angle.z);
+            (hand == 0 ? message.left : message.right) = sent;
+            if (!_firstHeldLogged) {
+                _firstHeldLogged = true;
+                logger::info("HeisenbergSync: holding {} by hand: the other player sees it", forms::describe(*name));
+            }
+        }
+
+        if (message.left || message.right) {
+            _emptySendsLeft = EMPTY_SENDS;
+        } else if (_emptySendsLeft > 0) {
+            --_emptySendsLeft;
+        } else {
+            return;
+        }
+        session.sendHeldObjects(message);
+    }
+
+    void HeisenbergSync::applyRemote(const net::HeldObjects& held, const std::uint64_t nowMs)
+    {
+        _remoteHeldMs = nowMs;
+        for (int hand = 0; hand < 2; ++hand) {
+            const auto& object = hand == 0 ? held.left : held.right;
+            auto& remote = _remoteHeld[hand];
+            if (!object) {
+                remote.reset();
+                continue;
+            }
+            const auto ref = CopiedRefs::get().resolve(object->ref);
+            if (!ref || ref->As<RE::Actor>()) {
+                if (!_missingHeldLogged) {
+                    _missingHeldLogged = true;
+                    logger::info("HeisenbergSync: the other player holds {} by hand, which isn't here", forms::describe(object->ref));
+                }
+                remote.reset();
+                continue;
+            }
+            if (!remote || remote->local != ref->GetFormID()) {
+                remote = RemoteHeld{ ref->GetFormID(), object->pos, object->angle };
+                if (!_firstRemoteHeldLogged) {
+                    _firstRemoteHeldLogged = true;
+                    logger::info("HeisenbergSync: the other player holds {} by hand ({:08X} here)", forms::describe(object->ref), ref->GetFormID());
+                }
+            }
+            remote->pos = object->pos;
+            remote->angle = object->angle;
+        }
+    }
+
+    void HeisenbergSync::driveRemote(const std::uint64_t nowMs)
+    {
+        if (nowMs - _remoteHeldMs > REMOTE_HELD_TIMEOUT_MS) {
+            _remoteHeld = {};
+            return;
+        }
+        for (auto& remote : _remoteHeld) {
+            const auto ref = remote ? movableRef(remote->local) : nullptr;
+            const auto object = ref ? ref->Get3D() : nullptr;
+            if (!object) {
+                continue;
+            }
+            // the 3D is moved, not the object's physics: it is held there each frame until it is let go, and the
+            // place it comes to rest then (RefMoved) moves the object itself
+            auto& at = object->local.translate;
+            at.x += (remote->pos.x - at.x) * HELD_FOLLOW;
+            at.y += (remote->pos.y - at.y) * HELD_FOLLOW;
+            at.z += (remote->pos.z - at.z) * HELD_FOLLOW;
+            object->local.rotate.FromEulerAnglesXYZ(remote->angle.x, remote->angle.y, remote->angle.z);
+            ref->data.location.x = at.x;
+            ref->data.location.y = at.y;
+            ref->data.location.z = at.z;
+            RE::NiNodeUtils::UpdateWorldDataDown(object);
+        }
+    }
+
     void HeisenbergSync::applyRemote(const net::RefMoved& moved)
     {
         const auto ref = CopiedRefs::get().resolve(moved.ref);
@@ -231,5 +330,7 @@ namespace fo4vrmp
         _stashed.clear();
         _held = {};
         _settling.clear();
+        _remoteHeld = {};
+        _emptySendsLeft = 0;
     }
 }
