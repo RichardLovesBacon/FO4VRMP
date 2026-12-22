@@ -62,6 +62,6 @@ namespace fo4vrmp
         // its motion, worked out from the poses, for its walk animation
         std::optional<net::PoseFrame> _lastPose;
         float _speed = 0.0f;
-        bool _moving = false;
+        net::WalkGate _walk;
     };
 }

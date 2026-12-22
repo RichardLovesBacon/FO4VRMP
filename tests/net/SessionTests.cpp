@@ -125,12 +125,12 @@ TEST_CASE("Session: host and join link up, trade names and poses, and see the ot
 
     const PlayerGear gear{ { { "Fallout4.esm", 0x1EED7 } }, true };
     host.sendPlayerGear(gear);
-    host.sendPlayerFired({ 2 });
+    host.sendPlayerFired({ 2, FormRef{ "Fallout4.esm", 0x00123456 } });
     REQUIRE(pumpUntil(host, join, hostEvents, joinEvents, [&] {
         return find<PlayerFired>(joinEvents) != nullptr;
     }));
     REQUIRE(*find<PlayerGear>(joinEvents) == gear);
-    REQUIRE(*find<PlayerFired>(joinEvents) == PlayerFired{ 2 });
+    REQUIRE(*find<PlayerFired>(joinEvents) == PlayerFired{ 2, FormRef{ "Fallout4.esm", 0x00123456 } });
 
     const ItemDropped dropped{ { std::string(BUILT_BY_SENDER), 0xFF000ABC }, { "Fallout4.esm", 0x59B02 }, 3, { 1.0f, 2.0f, 3.0f } };
     const WorldClock clock{ 13.5f, FormRef{ "Fallout4.esm", 0x1F0EA } };

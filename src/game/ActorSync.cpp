@@ -293,9 +293,9 @@ namespace fo4vrmp
             actor->Update3DPosition(true);
 
             // walking, not sliding: its animation is given the host's motion, and told when it starts and stops
-            const bool wasMoving = puppet.moving;
-            const bool taken = actors::driveWalk(actor, puppet.speed, puppet.direction, puppet.moving);
-            if (puppet.moving != wasMoving) {
+            const bool wasMoving = puppet.walk.moving();
+            const bool taken = actors::driveWalk(actor, puppet.speed, puppet.direction, puppet.walk, nowMs);
+            if (puppet.walk.moving() != wasMoving) {
                 ++(taken ? _moveEventsTaken : _moveEventsRefused);
             }
 
@@ -308,11 +308,12 @@ namespace fo4vrmp
             // its gunfire heard, at most every SHOT_SOUND_MS while the host's has it firing
             if ((puppet.flags & net::ActorState::FIRING) != 0 && nowMs >= puppet.nextShotSoundMs) {
                 puppet.nextShotSoundMs = nowMs + SHOT_SOUND_MS;
-                const auto weapon = actor->GetCurrentWeapon(RE::BGSEquipIndex{ 0 }).object;
-                const auto weap = weapon ? weapon->As<RE::TESObjectWEAP>() : nullptr;
-                if (const auto sound = weap ? weap->weaponData.attackSound : nullptr) {
+                if (const auto sound = actors::attackSoundOf(actor)) {
                     game::callPapyrusMethod(sound, "Play", static_cast<RE::TESObjectREFR*>(actor));
                     ++_shotSounds;
+                } else if (!_noShotSoundLogged) {
+                    _noShotSoundLogged = true;
+                    logger::info("ActorSync: {:08X} fires in the host's game, but its weapon here has no attack sound", actor->GetFormID());
                 }
             }
         }

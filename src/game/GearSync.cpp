@@ -1,8 +1,11 @@
 #include "GearSync.h"
 
+#include <format>
+
 #include "core/game/GameUtils.h"
 #include "core/game/PlayerNodes.h"
 #include "game/FormRefs.h"
+#include "game/GameActors.h"
 
 namespace fo4vrmp
 {
@@ -105,7 +108,12 @@ namespace fo4vrmp
         const auto count = countOf(player, ammo);
         if (weapon == _ammoWeapon && _ammoCount && count < *_ammoCount) {
             const auto shots = std::min<std::uint32_t>(*_ammoCount - count, 255);
-            session.sendPlayerFired({ static_cast<std::uint8_t>(shots) });
+            const auto sound = actors::attackSoundOf(player);
+            session.sendPlayerFired({ static_cast<std::uint8_t>(shots), sound ? forms::refOf(sound->GetFormID()) : std::nullopt });
+            if (!sound && !_noLocalSoundLogged) {
+                _noLocalSoundLogged = true;
+                logger::info("GearSync: your weapon has no attack sound the game gives, so the other player hears it with their stand-in's weapon");
+            }
             _shotsSent += static_cast<int>(shots);
         }
         _ammoWeapon = weapon;
@@ -199,8 +207,24 @@ namespace fo4vrmp
 
     void GearSync::applyRemote(const net::PlayerFired& fired, RE::Actor* avatar)
     {
-        const auto sound = _remoteWeapon ? _remoteWeapon->weaponData.attackSound : nullptr;
-        if (!avatar || !sound) {
+        if (!avatar) {
+            return;
+        }
+        // the sound their weapon makes in their game, else the one the stand-in's makes here
+        const auto sent = fired.sound ? forms::lookup(*fired.sound) : nullptr;
+        auto sound = sent ? sent->As<RE::BGSSoundDescriptorForm>() : nullptr;
+        if (!sound) {
+            sound = actors::attackSoundOf(avatar);
+        }
+        if (!sound && _remoteWeapon) {
+            sound = _remoteWeapon->weaponData.attackSound;
+        }
+        if (!sound) {
+            if (!_noRemoteSoundLogged) {
+                _noRemoteSoundLogged = true;
+                logger::info("GearSync: the other player fired, but no sound was found for it (sent {}, stand-in's weapon {})", fired.sound ? forms::describe(*fired.sound) : "none",
+                    _remoteWeapon ? std::format("{:08X}", _remoteWeapon->GetFormID()) : "none");
+            }
             return;
         }
         // an automatic's burst comes as one report: up to three shots are sounded

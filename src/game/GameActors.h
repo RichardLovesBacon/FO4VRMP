@@ -2,6 +2,8 @@
 
 #include <functional>
 
+#include "net/MathTypes.h"
+
 // Reading the actors around the player, shared by EnemySync and ActorSync.
 namespace fo4vrmp::actors
 {
@@ -17,8 +19,13 @@ namespace fo4vrmp::actors
     void remove(const RE::Actor* actor);
     // Gives the animation of `actor`, whose AI is off and which the mod moves, the motion it has: its graph's "Speed"
     // (game units a second) and "Direction", and a "moveStart" or "moveStop" when it starts or stops moving, so it
-    // walks rather than slides. `moving` is what it was last told. Returns false when the graph refused an event.
-    bool driveWalk(RE::Actor* actor, float speed, float direction, bool& moving);
+    // walks rather than slides. `walk` decides when it starts and stops, with a margin so a wavering speed doesn't
+    // restart the walk. Returns false when the graph refused an event.
+    bool driveWalk(RE::Actor* actor, float speed, float direction, net::WalkGate& walk, std::uint64_t nowMs);
+
+    // The sound `actor`'s weapon in hand makes when it fires: its instance's (which the weapon's mods, such as its
+    // receiver, set), else its base record's; null for none or no weapon
+    RE::BGSSoundDescriptorForm* attackSoundOf(RE::Actor* actor);
 
     // Hides an actor, or shows it again
     void hide(const RE::Actor* actor);

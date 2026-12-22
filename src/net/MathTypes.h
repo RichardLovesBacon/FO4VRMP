@@ -4,6 +4,8 @@
 // Positions are in game units (1 unit is about 1.43 cm), in the game's world space (Z up).
 
 #include <algorithm>
+#include <cstdint>
+#include <optional>
 #include <array>
 #include <cmath>
 
@@ -228,6 +230,58 @@ namespace fo4vrmp::net
         }
         return out;
     }
+
+    /**
+     * Whether a character the mod moves walks or stands, from how fast it goes: it starts walking above START_SPEED and
+     * stops only once it has been slower than STOP_SPEED for STOP_AFTER_MS. Between the two it keeps what it does, so
+     * a speed that wavers about one value doesn't start and stop its walk over and over.
+     */
+    class WalkGate
+    {
+    public:
+        static constexpr float START_SPEED = 25.0f; // game units a second
+        static constexpr float STOP_SPEED = 10.0f;
+        static constexpr std::uint64_t STOP_AFTER_MS = 300;
+
+        // Takes the speed at `nowMs`; true when walking or standing changed, then moving() says which
+        bool update(const float speed, const std::uint64_t nowMs)
+        {
+            if (!_moving) {
+                if (speed > START_SPEED) {
+                    _moving = true;
+                    _slowSinceMs.reset();
+                    return true;
+                }
+                return false;
+            }
+            if (speed >= STOP_SPEED) {
+                _slowSinceMs.reset();
+                return false;
+            }
+            // a clock that went back (a pose from before the last) starts the wait again
+            if (!_slowSinceMs || nowMs < *_slowSinceMs) {
+                _slowSinceMs = nowMs;
+            }
+            if (nowMs - *_slowSinceMs >= STOP_AFTER_MS) {
+                _moving = false;
+                _slowSinceMs.reset();
+                return true;
+            }
+            return false;
+        }
+
+        bool moving() const { return _moving; }
+
+        void reset()
+        {
+            _moving = false;
+            _slowSinceMs.reset();
+        }
+
+    private:
+        bool _moving = false;
+        std::optional<std::uint64_t> _slowSinceMs;
+    };
 
     inline Mat3 transpose(const Mat3& m)
     {

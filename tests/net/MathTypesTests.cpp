@@ -73,3 +73,30 @@ TEST_CASE("MathTypes: quaternion product applies the right one first, and matche
     requireNear(rotate(conjugate(a), rotate(a, v)), v);
     requireSameRotation(quatFromMat3(transpose(mat3FromQuat(a))), conjugate(a));
 }
+
+TEST_CASE("WalkGate: a speed that wavers between stop and start doesn't restart the walk")
+{
+    WalkGate walk;
+    REQUIRE_FALSE(walk.update(20.0f, 0)); // under the start speed: still standing
+    REQUIRE(walk.update(30.0f, 10));
+    REQUIRE(walk.moving());
+    // between the two speeds, and below the stop speed for less than the wait, it keeps walking
+    REQUIRE_FALSE(walk.update(15.0f, 20));
+    REQUIRE_FALSE(walk.update(5.0f, 30));
+    REQUIRE_FALSE(walk.update(5.0f, 30 + WalkGate::STOP_AFTER_MS - 1));
+    REQUIRE_FALSE(walk.update(12.0f, 400)); // back over the stop speed: the wait starts over
+    REQUIRE_FALSE(walk.update(5.0f, 500));
+    REQUIRE(walk.moving());
+    REQUIRE(walk.update(5.0f, 500 + WalkGate::STOP_AFTER_MS));
+    REQUIRE_FALSE(walk.moving());
+}
+
+TEST_CASE("WalkGate: a clock that goes back starts the wait to stop again")
+{
+    WalkGate walk;
+    REQUIRE(walk.update(40.0f, 1000));
+    REQUIRE_FALSE(walk.update(0.0f, 1000));
+    REQUIRE_FALSE(walk.update(0.0f, 900));
+    REQUIRE_FALSE(walk.update(0.0f, 900 + WalkGate::STOP_AFTER_MS - 1));
+    REQUIRE(walk.update(0.0f, 900 + WalkGate::STOP_AFTER_MS));
+}

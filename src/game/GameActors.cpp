@@ -71,22 +71,36 @@ namespace fo4vrmp::actors
         game::console::executeCommand(std::format("{:08X}.Enable", actor->GetFormID()));
     }
 
-    bool driveWalk(RE::Actor* actor, const float speed, const float direction, bool& moving)
+    bool driveWalk(RE::Actor* actor, const float speed, const float direction, net::WalkGate& walk, const std::uint64_t nowMs)
     {
         static const RE::BSFixedString SPEED{ "Speed" };
         static const RE::BSFixedString DIRECTION{ "Direction" };
         static const RE::BSFixedString MOVE_START{ "moveStart" };
         static const RE::BSFixedString MOVE_STOP{ "moveStop" };
-        // faster than this, in game units a second, it walks; slower, it stands
-        constexpr float MOVE_THRESHOLD = 15.0f;
 
         actor->SetGraphVariableFloat(SPEED, speed);
         actor->SetGraphVariableFloat(DIRECTION, direction);
-        const bool nowMoving = speed > MOVE_THRESHOLD;
-        if (nowMoving == moving) {
+        if (!walk.update(speed, nowMs)) {
             return true;
         }
-        moving = nowMoving;
-        return actor->NotifyAnimationGraphImpl(nowMoving ? MOVE_START : MOVE_STOP);
+        return actor->NotifyAnimationGraphImpl(walk.moving() ? MOVE_START : MOVE_STOP);
+    }
+
+    RE::BGSSoundDescriptorForm* attackSoundOf(RE::Actor* actor)
+    {
+        if (!actor) {
+            return nullptr;
+        }
+        const auto current = actor->GetCurrentWeapon(RE::BGSEquipIndex{ 0 });
+        const auto weapon = current.object ? current.object->As<RE::TESObjectWEAP>() : nullptr;
+        if (!weapon) {
+            return nullptr;
+        }
+        if (const auto data = static_cast<RE::TESObjectWEAP::InstanceData*>(current.instanceData.get())) {
+            if (data->attackSound) {
+                return data->attackSound;
+            }
+        }
+        return weapon->weaponData.attackSound;
     }
 }

@@ -50,6 +50,8 @@ namespace fo4vrmp
         RE::TESObjectWEAP* _remoteWeapon = nullptr;
         std::uint64_t _nextWeaponCheckMs = 0;
         int _shotsHeard = 0;
+        bool _noLocalSoundLogged = false;
+        bool _noRemoteSoundLogged = false;
         std::uint64_t _nextSummaryMs = 0;
     };
 }

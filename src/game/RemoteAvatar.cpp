@@ -191,7 +191,7 @@ namespace fo4vrmp
         if (!_lastPose || pose.senderTimeMs != _lastPose->senderTimeMs) {
             _lastPose = pose;
         }
-        actors::driveWalk(actor, _speed, direction, _moving);
+        actors::driveWalk(actor, _speed, direction, _walk, pose.senderTimeMs);
     }
 
     void RemoteAvatar::despawn()
@@ -204,7 +204,7 @@ namespace fo4vrmp
         _handle.reset();
         _bonePose.reset();
         _lastPose.reset();
-        _moving = false;
+        _walk.reset();
         _speed = 0.0f;
     }
 
@@ -233,7 +233,7 @@ namespace fo4vrmp
         _handle.reset();
         _bonePose.reset();
         _lastPose.reset();
-        _moving = false;
+        _walk.reset();
         _speed = 0.0f;
     }
 

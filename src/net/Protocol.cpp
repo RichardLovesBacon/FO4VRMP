@@ -327,6 +327,10 @@ namespace fo4vrmp::net
                 } else if constexpr (std::is_same_v<T, PlayerFired>) {
                     writeHeader(w, PacketType::PlayerFired);
                     w.u8(p.shots);
+                    w.u8(p.sound ? 1 : 0);
+                    if (p.sound) {
+                        writeFormRef(w, *p.sound);
+                    }
                 } else {
                     static_assert(std::is_same_v<T, Bye>);
                     writeHeader(w, PacketType::Bye);
@@ -575,7 +579,18 @@ namespace fo4vrmp::net
         case PacketType::PlayerFired: {
             PlayerFired x;
             x.shots = r.u8();
-            if (!r.ok() || r.remaining() != 0 || x.shots == 0) {
+            const std::uint8_t hasSound = r.u8();
+            if (!r.ok() || x.shots == 0 || hasSound > 1) {
+                return std::nullopt;
+            }
+            if (hasSound) {
+                FormRef sound;
+                if (!readFormRef(r, sound)) {
+                    return std::nullopt;
+                }
+                x.sound = sound;
+            }
+            if (r.remaining() != 0) {
                 return std::nullopt;
             }
             return x;

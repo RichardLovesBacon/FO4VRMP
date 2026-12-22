@@ -56,7 +56,7 @@ namespace fo4vrmp
             float speed = 0.0f;
             float direction = 0.0f;
             std::uint8_t flags = 0;
-            bool moving = false; // told its animation it moves
+            net::WalkGate walk; // what its animation was told: walking or standing
             std::optional<bool> weaponOut; // the weapon state last asked of it
             std::uint64_t nextShotSoundMs = 0;
             bool restrained = false;
@@ -96,6 +96,7 @@ namespace fo4vrmp
         int _computedMotionSent = 0;
         int _firingSent = 0;
         int _shotSounds = 0;
+        bool _noShotSoundLogged = false;
         std::uint64_t _nextHostSummaryMs = 0;
         std::uint64_t _nextSummaryMs = 0;
     };
