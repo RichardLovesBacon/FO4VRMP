@@ -255,12 +255,13 @@ namespace fo4vrmp
         session.sendHeldObjects(message);
     }
 
-    void HeisenbergSync::applyRemote(const net::HeldObjects& held, const std::uint64_t nowMs)
+    void HeisenbergSync::applyRemote(const net::PlayerId from, const net::HeldObjects& held, const std::uint64_t nowMs)
     {
-        _remoteHeldMs = nowMs;
+        auto& hands = _remoteHands[from];
+        hands.lastMs = nowMs;
         for (int hand = 0; hand < 2; ++hand) {
             const auto& object = hand == 0 ? held.left : held.right;
-            auto& remote = _remoteHeld[hand];
+            auto& remote = hands.held[hand];
             if (!object) {
                 remote.reset();
                 continue;
@@ -286,13 +287,25 @@ namespace fo4vrmp
         }
     }
 
+    void HeisenbergSync::forget(const net::PlayerId player)
+    {
+        _remoteHands.erase(player);
+    }
+
     void HeisenbergSync::driveRemote(const std::uint64_t nowMs)
     {
-        if (nowMs - _remoteHeldMs > REMOTE_HELD_TIMEOUT_MS) {
-            _remoteHeld = {};
-            return;
+        for (auto& [player, hands] : _remoteHands) {
+            if (nowMs - hands.lastMs > REMOTE_HELD_TIMEOUT_MS) {
+                hands.held = {};
+                continue;
+            }
+            driveHands(hands);
         }
-        for (auto& remote : _remoteHeld) {
+    }
+
+    void HeisenbergSync::driveHands(RemoteHands& hands)
+    {
+        for (auto& remote : hands.held) {
             const auto ref = remote ? movableRef(remote->local) : nullptr;
             const auto object = ref ? ref->Get3D() : nullptr;
             if (!object) {
@@ -330,7 +343,7 @@ namespace fo4vrmp
         _stashed.clear();
         _held = {};
         _settling.clear();
-        _remoteHeld = {};
+        _remoteHands.clear();
         _emptySendsLeft = 0;
     }
 }

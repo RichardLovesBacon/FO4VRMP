@@ -1,8 +1,11 @@
 #pragma once
 
 #include <functional>
+#include <utility>
+#include <vector>
 
 #include "net/MathTypes.h"
+#include "net/Protocol.h"
 
 // Reading the actors around the player, shared by EnemySync and ActorSync.
 namespace fo4vrmp::actors
@@ -10,9 +13,18 @@ namespace fo4vrmp::actors
     // Fallout4.esm's Health actor value, or null (logged once)
     const RE::ActorValueInfo* healthAV();
 
+    // The other players' characters in this game (their stand-ins), each with its player: kept by the mod each frame
+    // (the actors are valid for that frame)
+    using StandIns = std::vector<std::pair<net::PlayerId, RE::Actor*>>;
+    void setStandIns(const StandIns& standIns);
+    // Whether `formId` is one of the other players' characters, which the actor syncs leave alone
+    bool isStandIn(RE::TESFormID formId);
+    // Player `player`'s character here, or null
+    RE::Actor* standInOf(net::PlayerId player);
+
     // Calls `visit` for each actor in the game's high process list (the ones near the player) that has 3D, but the
-    // player and `skip` (the other player's character)
-    void forEachNearby(const RE::Actor* skip, const std::function<void(RE::Actor*)>& visit);
+    // player and the other players' characters
+    void forEachNearby(const std::function<void(RE::Actor*)>& visit);
 
     // Takes a placed actor out of the world for good (disabled and marked for delete, so the save drops it). Done
     // with console commands, which are known to work in VR.

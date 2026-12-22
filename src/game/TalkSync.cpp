@@ -87,53 +87,63 @@ namespace fo4vrmp
         }
     }
 
-    void TalkSync::applyRemote(const net::PlayerTalking& talking, const std::string& peerName)
+    void TalkSync::applyRemote(const net::PlayerId from, const net::PlayerTalking& talking, const std::string& name)
     {
-        if (talking.npc == _remotePartner) {
+        auto& remote = _remote[from];
+        if (talking.npc == remote.partner) {
             return;
         }
-        _remotePartner = talking.npc;
-        _lastPos.reset();
+        remote.partner = talking.npc;
+        remote.lastPos.reset();
         if (!talking.npc) {
-            logger::info("TalkSync: the other player's conversation ended");
+            logger::info("TalkSync: {}'s conversation ended", name);
             return;
         }
         const auto npc = SpawnedActors::get().lookup(*talking.npc);
-        const auto name = nameOf(npc);
-        logger::info("TalkSync: the other player is talking to {} ({}:{:06X}{})", name, talking.npc->plugin, talking.npc->localId, npc ? "" : ", not in this game");
-        game::showNotification(std::format("{} is talking to {}", peerName, name));
+        const auto npcName = nameOf(npc);
+        logger::info("TalkSync: {} is talking to {} ({}:{:06X}{})", name, npcName, talking.npc->plugin, talking.npc->localId, npc ? "" : ", not in this game");
+        game::showNotification(std::format("{} is talking to {}", name, npcName));
     }
 
-    void TalkSync::updateHost(const std::uint64_t nowMs, const RE::Actor* avatar)
+    void TalkSync::forget(const net::PlayerId player)
+    {
+        _remote.erase(player);
+    }
+
+    void TalkSync::updateHost(const std::uint64_t nowMs, const actors::StandIns& standIns)
     {
         const auto elapsed = nowMs - _lastTurnMs;
         _lastTurnMs = nowMs;
-        if (!_remotePartner || !avatar) {
-            return;
-        }
-        const auto npc = SpawnedActors::get().lookup(*_remotePartner);
-        if (!npc || npc == avatar || !npc->Get3D() || npc->IsDead(false) || npc->IsInActiveCombat()) {
-            _lastPos.reset();
-            return;
-        }
+        for (const auto& [player, standIn] : standIns) {
+            const auto it = _remote.find(player);
+            if (it == _remote.end() || !it->second.partner || !standIn) {
+                continue;
+            }
+            auto& remote = it->second;
+            const auto npc = SpawnedActors::get().lookup(*remote.partner);
+            if (!npc || npc == standIn || actors::isStandIn(npc->GetFormID()) || !npc->Get3D() || npc->IsDead(false) || npc->IsInActiveCombat()) {
+                remote.lastPos.reset();
+                continue;
+            }
 
-        const auto& at = npc->data.location;
-        const net::Vec3 pos{ at.x, at.y, at.z };
-        const auto last = std::exchange(_lastPos, pos);
-        const float toX = avatar->data.location.x - pos.x;
-        const float toY = avatar->data.location.y - pos.y;
-        const float distance = std::hypot(toX, toY);
-        if (!last || std::hypot(pos.x - last->x, pos.y - last->y) > STILL_DISTANCE || distance < 1.0f || distance > MAX_TALK_DISTANCE) {
-            return;
-        }
+            const auto& at = npc->data.location;
+            const net::Vec3 pos{ at.x, at.y, at.z };
+            const auto last = std::exchange(remote.lastPos, pos);
+            const float toX = standIn->data.location.x - pos.x;
+            const float toY = standIn->data.location.y - pos.y;
+            const float distance = std::hypot(toX, toY);
+            if (!last || std::hypot(pos.x - last->x, pos.y - last->y) > STILL_DISTANCE || distance < 1.0f || distance > MAX_TALK_DISTANCE) {
+                continue;
+            }
 
-        // a long frame, as after a load, doesn't make it spin round at once
-        const float seconds = static_cast<float>(std::min<std::uint64_t>(elapsed, 100)) / 1000.0f;
-        const float heading = net::turnToward(npc->data.angle.z, std::atan2(toX, toY), TURN_RADIANS_PER_SECOND * seconds);
-        if (_haveSetHeading) {
-            npc->SetHeading(heading);
-        } else {
-            npc->data.angle.z = heading;
+            // a long frame, as after a load, doesn't make it spin round at once
+            const float seconds = static_cast<float>(std::min<std::uint64_t>(elapsed, 100)) / 1000.0f;
+            const float heading = net::turnToward(npc->data.angle.z, std::atan2(toX, toY), TURN_RADIANS_PER_SECOND * seconds);
+            if (_haveSetHeading) {
+                npc->SetHeading(heading);
+            } else {
+                npc->data.angle.z = heading;
+            }
         }
     }
 
@@ -141,7 +151,6 @@ namespace fo4vrmp
     {
         _sent.reset();
         _partner.reset();
-        _remotePartner.reset();
-        _lastPos.reset();
+        _remote.clear();
     }
 }

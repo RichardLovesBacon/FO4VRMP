@@ -20,8 +20,8 @@ namespace fo4vrmp
     {
     public:
         // Reads the actors near the player and sends the other player what happened to them since the last frame.
-        // `avatar` is the other player's character here, which isn't shared.
-        void update(net::Session& session, std::uint64_t nowMs, const RE::Actor* avatar);
+        // The other players' characters here aren't shared.
+        void update(net::Session& session, std::uint64_t nowMs);
 
         // What the other player's game reports
         void applyRemote(const net::ActorDamage& damage, std::uint64_t nowMs);

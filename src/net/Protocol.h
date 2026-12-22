@@ -1,7 +1,9 @@
 #pragma once
 
-// The wire format between two copies of the mod: plain std, unit-tested on any machine.
-// Every packet starts with a 6-byte header: magic "FVMP", the protocol version, the packet type.
+// The wire format between copies of the mod: plain std, unit-tested on any machine.
+// Every packet starts with a 7-byte header: magic "FVMP", the protocol version, the packet type, and the player it
+// comes from (the host relays each player's packets to the others). A Hello has no player byte, so its 6-byte header
+// stays readable to any version.
 // Numbers are little-endian; floats are IEEE-754 binary32.
 
 #include <cstdint>
@@ -17,11 +19,16 @@
 namespace fo4vrmp::net
 {
     inline constexpr std::uint32_t PROTOCOL_MAGIC = 0x504D5646; // "FVMP" read as little-endian
-    inline constexpr std::uint8_t PROTOCOL_VERSION = 12;
+    inline constexpr std::uint8_t PROTOCOL_VERSION = 13;
     inline constexpr std::size_t MAX_NAME_LENGTH = 32;
     inline constexpr std::size_t MAX_PLUGIN_LENGTH = 255;
     inline constexpr std::size_t MAX_ACTOR_STATES = 32; // per packet: about 1.3 KB, under one UDP datagram
     inline constexpr std::size_t MAX_GEAR_ITEMS = 40;
+
+    // A player in the game: the host is HOST_PLAYER, the players who join get the next free numbers from it
+    using PlayerId = std::uint8_t;
+    inline constexpr PlayerId HOST_PLAYER = 0;
+    inline constexpr std::size_t MAX_PLAYERS = 4; // the host and three who join
 
     enum class PacketType : std::uint8_t
     {
@@ -48,6 +55,9 @@ namespace fo4vrmp::net
         RefMoved = 21, // reliable: the sender's player put down or threw a world object by hand, and it came to rest
         HeldObjects = 22, // unreliable, while the sender's player holds world objects by hand: where they are
         ObjectHit = 23, // reliable: the sender's player hit an object that can be destroyed (a car, a barrel)
+        Welcome = 24, // reliable, from the host after its Hello: the number it gave the player who joined
+        PlayerJoined = 25, // reliable, from the host: another player is in the game (each one there on joining, then each new one)
+        PlayerLeft = 26, // reliable, from the host: another player left
     };
 
     struct Hello
@@ -204,14 +214,27 @@ namespace fo4vrmp::net
         friend bool operator==(const PlayerDamage&, const PlayerDamage&) = default;
     };
 
-    // Names for what players build, which the other game has only as its own copy. The sender names something it
-    // built by its own form ID (BUILT_BY_SENDER), and a copy of something the receiver built by the receiver's form
-    // ID (BUILT_BY_RECEIVER). Things that came with a plugin are named by plugin as ever.
-    inline constexpr std::string_view BUILT_BY_SENDER = "#sender";
-    inline constexpr std::string_view BUILT_BY_RECEIVER = "#receiver";
+    // Names for what players build or drop, which the other games have only as copies of their own: MADE_BY_MARK and
+    // the name of the player whose game made it, with the form ID it has there (madeBy). Each game names its copy as
+    // the original. Things that came with a plugin are named by plugin as ever.
+    inline constexpr char MADE_BY_MARK = '#';
 
-    // The sender built `item` (its name, BUILT_BY_SENDER) from `base` at `pos`, turned by `angle` (radians, as the
-    // game's reference angles)
+    inline FormRef madeBy(std::string_view player, std::uint32_t formId)
+    {
+        return { MADE_BY_MARK + std::string(player), formId };
+    }
+
+    // The name of the player whose game made `ref`, for one named by madeBy
+    inline std::optional<std::string_view> makerOf(const FormRef& ref)
+    {
+        if (ref.plugin.size() < 2 || ref.plugin.front() != MADE_BY_MARK) {
+            return std::nullopt;
+        }
+        return std::string_view(ref.plugin).substr(1);
+    }
+
+    // The sender built `item` (named by madeBy) from `base` at `pos`, turned by `angle` (radians, as the game's
+    // reference angles)
     struct BuildPlaced
     {
         FormRef item;
@@ -260,7 +283,7 @@ namespace fo4vrmp::net
     };
 
     // The sender's player dropped `count` of `base` on the ground at `pos`: `item` is the new reference's name there
-    // (BUILT_BY_SENDER), which picking it up names
+    // (madeBy), which picking it up names
     struct ItemDropped
     {
         FormRef item;
@@ -330,10 +353,42 @@ namespace fo4vrmp::net
         friend bool operator==(const ObjectHit&, const ObjectHit&) = default;
     };
 
-    using Packet = std::variant<Hello, PoseFrame, Bye, ActorDamage, ActorKilled, RefPickedUp, ContainerItems, RefActivated, RefUnlocked, ActorStates, ActorSpawned, PlayerDamage,
-        BuildPlaced, BuildMoved, BuildRemoved, PlayerGear, PlayerFired, ItemDropped, WorldClock, PlayerTalking, RefMoved, HeldObjects, ObjectHit>;
+    // From the host to a player who joined: their number in the game
+    struct Welcome
+    {
+        PlayerId you = 0;
 
-    std::vector<std::uint8_t> encode(const Packet& packet);
+        friend bool operator==(const Welcome&, const Welcome&) = default;
+    };
+
+    // From the host: another player, who joined, is in the game
+    struct PlayerJoined
+    {
+        PlayerId player = 0;
+        std::string name; // cut to MAX_NAME_LENGTH bytes
+
+        friend bool operator==(const PlayerJoined&, const PlayerJoined&) = default;
+    };
+
+    // From the host: another player left the game
+    struct PlayerLeft
+    {
+        PlayerId player = 0;
+
+        friend bool operator==(const PlayerLeft&, const PlayerLeft&) = default;
+    };
+
+    using Packet = std::variant<Hello, PoseFrame, Bye, ActorDamage, ActorKilled, RefPickedUp, ContainerItems, RefActivated, RefUnlocked, ActorStates, ActorSpawned, PlayerDamage,
+        BuildPlaced, BuildMoved, BuildRemoved, PlayerGear, PlayerFired, ItemDropped, WorldClock, PlayerTalking, RefMoved, HeldObjects, ObjectHit, Welcome, PlayerJoined, PlayerLeft>;
+
+    // `from` is the player it comes from, written in the header of every packet but a Hello
+    std::vector<std::uint8_t> encode(const Packet& packet, PlayerId from = HOST_PLAYER);
+
+    // The player a packet's header says it comes from; none for a Hello, or bytes too short to have one
+    std::optional<PlayerId> senderOf(std::span<const std::uint8_t> bytes);
+    // Writes `from` as the player a packet comes from, as the host does to what it relays; false for a Hello or bytes
+    // too short
+    bool setSender(std::span<std::uint8_t> bytes, PlayerId from);
 
     // The packet in `bytes`, or nothing for one that is short or long, has another magic, an unknown type, or (other
     // than a Hello) another protocol version. encode writes a Hello with PROTOCOL_VERSION, whatever its field says.

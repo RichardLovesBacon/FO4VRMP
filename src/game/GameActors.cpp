@@ -13,6 +13,40 @@ namespace fo4vrmp::actors
         constexpr RE::TESFormID HEALTH_AV_FORM_ID = 0x000002D4;
         // more actors than this in the high process list means it isn't read right: don't trust it
         constexpr std::uint32_t MAX_HIGH_ACTORS = 1000;
+
+        // by form ID, not pointer: a character removed since is then just not found
+        std::vector<std::pair<net::PlayerId, RE::TESFormID>> g_standIns;
+    }
+
+    void setStandIns(const StandIns& standIns)
+    {
+        g_standIns.clear();
+        for (const auto& [player, actor] : standIns) {
+            if (actor) {
+                g_standIns.emplace_back(player, actor->GetFormID());
+            }
+        }
+    }
+
+    bool isStandIn(const RE::TESFormID formId)
+    {
+        for (const auto& [player, id] : g_standIns) {
+            if (id == formId) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    RE::Actor* standInOf(const net::PlayerId player)
+    {
+        for (const auto& [id, formId] : g_standIns) {
+            if (id == player) {
+                const auto form = RE::TESForm::GetFormByID(formId);
+                return form ? form->As<RE::Actor>() : nullptr;
+            }
+        }
+        return nullptr;
     }
 
     const RE::ActorValueInfo* healthAV()
@@ -28,7 +62,7 @@ namespace fo4vrmp::actors
         return health;
     }
 
-    void forEachNearby(const RE::Actor* skip, const std::function<void(RE::Actor*)>& visit)
+    void forEachNearby(const std::function<void(RE::Actor*)>& visit)
     {
         const auto processLists = RE::ProcessLists::GetSingleton();
         const auto player = game::getPlayer();
@@ -48,7 +82,7 @@ namespace fo4vrmp::actors
             }
         }
         for (const auto& actor : nearby) {
-            if (actor.get() != player && actor.get() != skip && actor->Get3D()) {
+            if (actor.get() != player && !isStandIn(actor->GetFormID()) && actor->Get3D()) {
                 visit(actor.get());
             }
         }

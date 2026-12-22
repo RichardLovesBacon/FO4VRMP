@@ -6,6 +6,7 @@
 #include <unordered_set>
 #include <vector>
 
+#include "game/GameActors.h"
 #include "net/PoseBuffer.h"
 #include "net/Session.h"
 
@@ -27,12 +28,12 @@ namespace fo4vrmp
     class ActorSync
     {
     public:
-        // The host: sends its actors. `avatar` is the joining player's character, which isn't sent and whose
-        // health is the joining player's.
-        void updateHost(net::Session& session, std::uint64_t nowMs, std::uint32_t spaceId, RE::Actor* avatar);
+        // The host: sends its actors. `standIns` are the characters of the players who joined, which aren't sent and
+        // whose health is each one's player's.
+        void updateHost(net::Session& session, std::uint64_t nowMs, std::uint32_t spaceId, const actors::StandIns& standIns);
 
-        // The joining game: moves the puppets. `avatar` is the host's character, which is left alone.
-        void updateJoin(std::uint64_t nowMs, std::optional<std::uint32_t> spaceId, const RE::Actor* avatar);
+        // The joining game: moves the puppets. The other players' characters are left alone.
+        void updateJoin(std::uint64_t nowMs, std::optional<std::uint32_t> spaceId);
 
         // The joining game, after the frame's animation update: reads back whether the puppets' animation kept the
         // motion given, for the log, and gives it again for the next frame's update
@@ -79,8 +80,13 @@ namespace fo4vrmp
         std::unordered_map<RE::TESFormID, Seen> _seen;
         std::unordered_map<RE::TESFormID, std::uint64_t> _spawnSentMs;
         std::uint64_t _nextStatesMs = 0;
-        std::optional<float> _avatarHealth;
-        RE::TESFormID _avatarId = 0;
+        // each joined player's character, and its health as last seen
+        struct StandInHealth
+        {
+            RE::TESFormID actor = 0;
+            std::optional<float> health;
+        };
+        std::unordered_map<net::PlayerId, StandInHealth> _standInHealth;
 
         // joining game
         std::unordered_map<std::string, Puppet> _puppets; // by forms::describe of the host's name

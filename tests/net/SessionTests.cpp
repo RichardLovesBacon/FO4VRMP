@@ -1,5 +1,7 @@
 #include <chrono>
 #include <functional>
+#include <memory>
+#include <optional>
 #include <thread>
 
 #include "TestHelpers.h"
@@ -14,16 +16,17 @@ namespace
 {
     constexpr std::uint16_t TEST_PORT = 47960;
 
-    // Polls both sessions until `done` is true, for up to 3 seconds; returns whether it got there
-    bool pumpUntil(Session& a, Session& b, std::vector<Session::Event>& aEvents, std::vector<Session::Event>& bEvents, const std::function<bool()>& done)
+    using Events = std::vector<Session::Received>;
+
+    // Polls each session until `done` is true, for up to 3 seconds; returns whether it got there
+    bool pumpAll(const std::vector<std::pair<Session*, Events*>>& sessions, const std::function<bool()>& done)
     {
         const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(3);
         while (std::chrono::steady_clock::now() < deadline) {
-            for (auto& e : a.poll()) {
-                aEvents.push_back(std::move(e));
-            }
-            for (auto& e : b.poll()) {
-                bEvents.push_back(std::move(e));
+            for (const auto& [session, events] : sessions) {
+                for (auto& e : session->poll()) {
+                    events->push_back(std::move(e));
+                }
             }
             if (done()) {
                 return true;
@@ -33,15 +36,31 @@ namespace
         return false;
     }
 
+    bool pumpUntil(Session& a, Session& b, Events& aEvents, Events& bEvents, const std::function<bool()>& done)
+    {
+        return pumpAll({ { &a, &aEvents }, { &b, &bEvents } }, done);
+    }
+
+    // The first event of type T, from `from` when given
     template <typename T>
-    const T* find(const std::vector<Session::Event>& events)
+    const T* find(const Events& events, std::optional<PlayerId> from = std::nullopt)
     {
         for (const auto& e : events) {
-            if (const auto* t = std::get_if<T>(&e)) {
+            if (const auto* t = std::get_if<T>(&e.event); t && (!from || e.from == *from)) {
                 return t;
             }
         }
         return nullptr;
+    }
+
+    template <typename T>
+    std::size_t count(const Events& events)
+    {
+        std::size_t n = 0;
+        for (const auto& e : events) {
+            n += std::holds_alternative<T>(e.event) ? 1 : 0;
+        }
+        return n;
     }
 }
 
@@ -53,8 +72,8 @@ TEST_CASE("Session: host and join link up, trade names and poses, and see the ot
     REQUIRE(host.start({ .mode = Session::Mode::Host, .port = TEST_PORT, .name = "Hosty" }, error));
     REQUIRE(join.start({ .mode = Session::Mode::Join, .address = "127.0.0.1", .port = TEST_PORT, .name = "Joiny" }, error));
 
-    std::vector<Session::Event> hostEvents;
-    std::vector<Session::Event> joinEvents;
+    Events hostEvents;
+    Events joinEvents;
     REQUIRE(pumpUntil(host, join, hostEvents, joinEvents, [&] {
         return host.isConnected() && join.isConnected();
     }));
@@ -99,7 +118,7 @@ TEST_CASE("Session: host and join link up, trade names and poses, and see the ot
     const ActorSpawned spawned{ 0xFF000123, { "Fallout4.esm", 0x77 }, { 4.0f, 5.0f, 6.0f }, 1.0f };
     host.sendActorStates(states);
     host.sendActorSpawned(spawned);
-    host.sendPlayerDamage({ 7.5f });
+    host.sendPlayerDamage(join.self(), { 7.5f });
     REQUIRE(pumpUntil(host, join, hostEvents, joinEvents, [&] {
         return find<ActorStates>(joinEvents) != nullptr && find<PlayerDamage>(joinEvents) != nullptr;
     }));
@@ -107,8 +126,8 @@ TEST_CASE("Session: host and join link up, trade names and poses, and see the ot
     REQUIRE(*find<ActorSpawned>(joinEvents) == spawned);
     REQUIRE(*find<PlayerDamage>(joinEvents) == PlayerDamage{ 7.5f });
 
-    const BuildPlaced placed{ { std::string(BUILT_BY_SENDER), 0xFF000900 }, { "Fallout4.esm", 0x1234 }, { 1.0f, 2.0f, 3.0f }, { 0.0f, 0.0f, 0.5f } };
-    const BuildMoved moved{ { std::string(BUILT_BY_RECEIVER), 0xFF000901 }, { 4.0f, 5.0f, 6.0f }, { 0.0f, 0.0f, 1.0f } };
+    const BuildPlaced placed{ { "#Hosty", 0xFF000900 }, { "Fallout4.esm", 0x1234 }, { 1.0f, 2.0f, 3.0f }, { 0.0f, 0.0f, 0.5f } };
+    const BuildMoved moved{ { "#Joiny", 0xFF000901 }, { 4.0f, 5.0f, 6.0f }, { 0.0f, 0.0f, 1.0f } };
     const BuildRemoved removed{ { "Fallout4.esm", 0x4321 } };
     join.sendBuild(placed);
     join.sendBuild(moved);
@@ -135,7 +154,7 @@ TEST_CASE("Session: host and join link up, trade names and poses, and see the ot
     REQUIRE(*find<PlayerGear>(joinEvents) == gear);
     REQUIRE(*find<PlayerFired>(joinEvents) == PlayerFired{ 2, FormRef{ "Fallout4.esm", 0x00123456 } });
 
-    const ItemDropped dropped{ { std::string(BUILT_BY_SENDER), 0xFF000ABC }, { "Fallout4.esm", 0x59B02 }, 3, { 1.0f, 2.0f, 3.0f } };
+    const ItemDropped dropped{ { "#Hosty", 0xFF000ABC }, { "Fallout4.esm", 0x59B02 }, 3, { 1.0f, 2.0f, 3.0f } };
     const WorldClock clock{ 13.5f, FormRef{ "Fallout4.esm", 0x1F0EA } };
     const ObjectHit hit{ { "Fallout4.esm", 0x0001F2A3 }, 18.5f };
     host.sendItemDropped(dropped);
@@ -179,4 +198,121 @@ TEST_CASE("Session: sending while not linked does nothing")
     session.sendPose(poseAt(0, 0, 0.0f));
     REQUIRE(session.poll().empty());
     REQUIRE_FALSE(session.isConnected());
+}
+
+TEST_CASE("Session: three players: the host relays each one's packets to the others, marked as theirs")
+{
+    Session host;
+    Session a;
+    Session b;
+    std::string error;
+    const auto port = static_cast<std::uint16_t>(TEST_PORT + 2);
+    REQUIRE(host.start({ .mode = Session::Mode::Host, .port = port, .name = "Hosty" }, error));
+    REQUIRE(a.start({ .mode = Session::Mode::Join, .address = "127.0.0.1", .port = port, .name = "Ay" }, error));
+    Events hostEvents;
+    Events aEvents;
+    Events bEvents;
+    const std::vector<std::pair<Session*, Events*>> all{ { &host, &hostEvents }, { &a, &aEvents }, { &b, &bEvents } };
+    REQUIRE(pumpAll(all, [&] {
+        return a.isConnected();
+    }));
+    REQUIRE(b.start({ .mode = Session::Mode::Join, .address = "127.0.0.1", .port = port, .name = "Bee" }, error));
+    REQUIRE(pumpAll(all, [&] {
+        return host.otherPlayers() == 2 && a.otherPlayers() == 2 && b.otherPlayers() == 2;
+    }));
+    REQUIRE(a.self() != HOST_PLAYER);
+    REQUIRE(b.self() != HOST_PLAYER);
+    REQUIRE(a.self() != b.self());
+
+    // each hears of the others by name, under their numbers
+    REQUIRE(find<Session::Connected>(hostEvents, a.self())->name == "Ay");
+    REQUIRE(find<Session::Connected>(hostEvents, b.self())->name == "Bee");
+    REQUIRE(find<Session::Connected>(aEvents, HOST_PLAYER)->name == "Hosty");
+    REQUIRE(find<Session::Connected>(aEvents, b.self())->name == "Bee");
+    REQUIRE(find<Session::Connected>(bEvents, HOST_PLAYER)->name == "Hosty");
+    REQUIRE(find<Session::Connected>(bEvents, a.self())->name == "Ay");
+
+    // a player's pose and world packets reach the host and the other player, as theirs
+    const PoseFrame aPose = poseAt(1, 100, 1.0f, 0x3C);
+    const RefPickedUp picked{ { "Fallout4.esm", 0x22 } };
+    a.sendPose(aPose);
+    a.sendWorld(picked);
+    REQUIRE(pumpAll(all, [&] {
+        return find<RefPickedUp>(bEvents) && find<RefPickedUp>(hostEvents) && find<Session::PoseReceived>(bEvents) && find<Session::PoseReceived>(hostEvents);
+    }));
+    REQUIRE(find<Session::PoseReceived>(bEvents, a.self())->frame == aPose);
+    REQUIRE(find<Session::PoseReceived>(hostEvents, a.self())->frame == aPose);
+    REQUIRE(*find<RefPickedUp>(bEvents, a.self()) == picked);
+    REQUIRE(*find<RefPickedUp>(hostEvents, a.self()) == picked);
+    REQUIRE_FALSE(find<RefPickedUp>(aEvents)); // not sent back
+
+    // the host's packets reach both; its damage to one player's character only that player
+    const ActorKilled killed{ { "Fallout4.esm", 0x1234 } };
+    host.sendActorKilled(killed);
+    host.sendPlayerDamage(b.self(), { 3.0f });
+    REQUIRE(pumpAll(all, [&] {
+        return find<ActorKilled>(aEvents) && find<ActorKilled>(bEvents) && find<PlayerDamage>(bEvents);
+    }));
+    REQUIRE(*find<ActorKilled>(aEvents, HOST_PLAYER) == killed);
+    REQUIRE(*find<PlayerDamage>(bEvents, HOST_PLAYER) == PlayerDamage{ 3.0f });
+    REQUIRE_FALSE(find<PlayerDamage>(aEvents));
+
+    // one leaving: the others hear it, and the rest stay linked
+    const auto bId = b.self();
+    b.stop();
+    REQUIRE(pumpAll(all, [&] {
+        return find<Session::Disconnected>(aEvents, bId) && find<Session::Disconnected>(hostEvents, bId);
+    }));
+    REQUIRE(a.isConnected());
+    REQUIRE(a.otherPlayers() == 1);
+    REQUIRE(host.otherPlayers() == 1);
+
+    // the host leaving takes everyone with it
+    host.stop();
+    REQUIRE(pumpAll(all, [&] {
+        return find<Session::Disconnected>(aEvents, HOST_PLAYER) != nullptr;
+    }));
+    REQUIRE_FALSE(a.isConnected());
+}
+
+TEST_CASE("Session: a player with the name of one already in the game is turned away")
+{
+    Session host;
+    Session twin;
+    std::string error;
+    const auto port = static_cast<std::uint16_t>(TEST_PORT + 3);
+    REQUIRE(host.start({ .mode = Session::Mode::Host, .port = port, .name = "Same" }, error));
+    REQUIRE(twin.start({ .mode = Session::Mode::Join, .address = "127.0.0.1", .port = port, .name = "Same" }, error));
+    Events hostEvents;
+    Events twinEvents;
+    REQUIRE(pumpUntil(host, twin, hostEvents, twinEvents, [&] {
+        return find<Session::Refused>(twinEvents) != nullptr;
+    }));
+    REQUIRE_FALSE(twin.isConnected());
+    REQUIRE_FALSE(host.isConnected());
+    REQUIRE(count<Session::Connected>(hostEvents) == 0);
+}
+
+TEST_CASE("Session: a game full of players turns the next one away")
+{
+    Session host;
+    std::vector<std::unique_ptr<Session>> joiners;
+    std::vector<Events> events(MAX_PLAYERS);
+    Events hostEvents;
+    std::string error;
+    const auto port = static_cast<std::uint16_t>(TEST_PORT + 4);
+    REQUIRE(host.start({ .mode = Session::Mode::Host, .port = port, .name = "Host" }, error));
+    std::vector<std::pair<Session*, Events*>> all{ { &host, &hostEvents } };
+    for (std::size_t i = 0; i < MAX_PLAYERS; ++i) {
+        joiners.push_back(std::make_unique<Session>());
+        REQUIRE(joiners.back()->start({ .mode = Session::Mode::Join, .address = "127.0.0.1", .port = port, .name = "P" + std::to_string(i) }, error));
+        all.emplace_back(joiners.back().get(), &events[i]);
+        // one at a time, so the last is the one too many
+        REQUIRE(pumpAll(all, [&] {
+            return joiners.back()->isConnected() || find<Session::Refused>(events[i]) != nullptr;
+        }));
+    }
+    REQUIRE(host.otherPlayers() == MAX_PLAYERS - 1);
+    REQUIRE(find<Session::Refused>(events[MAX_PLAYERS - 1]) != nullptr);
+    REQUIRE_FALSE(joiners.back()->isConnected());
 }

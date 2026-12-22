@@ -52,22 +52,26 @@ namespace fo4vrmp
 
     // ---- host
 
-    void ActorSync::updateHost(net::Session& session, const std::uint64_t nowMs, const std::uint32_t spaceId, RE::Actor* avatar)
+    void ActorSync::updateHost(net::Session& session, const std::uint64_t nowMs, const std::uint32_t spaceId, const actors::StandIns& standIns)
     {
-        // the joining player's character: what it loses is theirs, and it is healed so it never dies
-        if (const auto health = actors::healthAV(); health && avatar) {
-            if (avatar->GetFormID() != _avatarId) {
-                _avatarId = avatar->GetFormID();
-                _avatarHealth.reset();
+        // each joined player's character: what it loses is theirs, and it is healed so it never dies
+        const auto health = actors::healthAV();
+        for (const auto& [player, standIn] : standIns) {
+            if (!health || !standIn) {
+                continue;
             }
-            const float now = avatar->GetActorValue(*health);
-            if (_avatarHealth && *_avatarHealth - now >= 0.5f) {
-                const float lost = *_avatarHealth - now;
-                logger::debug("ActorSync: the other player's character was hurt by {:.1f}", lost);
-                session.sendPlayerDamage({ lost });
-                game::console::executeCommand(std::format("{:08X}.RestoreActorValue Health {:.2f}", avatar->GetFormID(), lost));
+            auto& seen = _standInHealth[player];
+            if (standIn->GetFormID() != seen.actor) {
+                seen = { standIn->GetFormID(), std::nullopt };
+            }
+            const float now = standIn->GetActorValue(*health);
+            if (seen.health && *seen.health - now >= 0.5f) {
+                const float lost = *seen.health - now;
+                logger::debug("ActorSync: player {}'s character was hurt by {:.1f}", player, lost);
+                session.sendPlayerDamage(player, { lost });
+                game::console::executeCommand(std::format("{:08X}.RestoreActorValue Health {:.2f}", standIn->GetFormID(), lost));
             } else {
-                _avatarHealth = now;
+                seen.health = now;
             }
         }
 
@@ -78,7 +82,7 @@ namespace fo4vrmp
 
         const auto& spawned = SpawnedActors::get();
         std::vector<net::ActorState> states;
-        actors::forEachNearby(avatar, [&](RE::Actor* actor) {
+        actors::forEachNearby([&](RE::Actor* actor) {
             if (actor->IsDead(false)) {
                 return;
             }
@@ -253,7 +257,7 @@ namespace fo4vrmp
         return actor;
     }
 
-    void ActorSync::updateJoin(const std::uint64_t nowMs, const std::optional<std::uint32_t> spaceId, const RE::Actor* avatar)
+    void ActorSync::updateJoin(const std::uint64_t nowMs, const std::optional<std::uint32_t> spaceId)
     {
         auto& map = SpawnedActors::get();
 
@@ -322,7 +326,7 @@ namespace fo4vrmp
         if (nowMs >= _nextHideMs && spaceId) {
             _nextHideMs = nowMs + 1000;
             int hiddenNow = 0;
-            actors::forEachNearby(avatar, [&](RE::Actor* actor) {
+            actors::forEachNearby([&](RE::Actor* actor) {
                 const auto formId = actor->GetFormID();
                 if (!isSpawned(formId) || map.isCopy(formId) || actor->IsDead(false) || actor->IsDisabled()) {
                     return;
@@ -437,7 +441,7 @@ namespace fo4vrmp
         _hidden.clear();
         _seen.clear();
         _spawnSentMs.clear();
-        _avatarHealth.reset();
+        _standInHealth.clear();
     }
 
     void ActorSync::forget()
@@ -447,6 +451,6 @@ namespace fo4vrmp
         _hidden.clear();
         _seen.clear();
         _spawnSentMs.clear();
-        _avatarHealth.reset();
+        _standInHealth.clear();
     }
 }

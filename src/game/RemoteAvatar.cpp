@@ -274,7 +274,8 @@ namespace fo4vrmp
             return;
         }
         int removed = 0;
-        actors::forEachNearby(getActor(), [&](RE::Actor* actor) {
+        // the players' characters now are left out by forEachNearby
+        actors::forEachNearby([&](RE::Actor* actor) {
             if ((actor->GetFormID() >> 24) != 0xFF || actor->GetObjectReference() != base || actor->IsDisabled()) {
                 return;
             }

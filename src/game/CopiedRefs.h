@@ -1,7 +1,10 @@
 #pragma once
 
+#include <map>
 #include <optional>
+#include <string>
 #include <unordered_map>
+#include <utility>
 #include <vector>
 
 #include "net/Protocol.h"
@@ -9,10 +12,11 @@
 namespace fo4vrmp
 {
     /**
-     * Which of this game's references copy the other game's: things the other player built or dropped, which each
-     * game has only as its own new reference (form IDs FFxxxxxx). Kept in the save (the co-save), so a load still
-     * knows them. A reference is named to the other game as net::BUILT_BY_SENDER (one of this game's own) or
-     * net::BUILT_BY_RECEIVER (a copy of one of theirs), and by plugin when it came with one.
+     * Which of this game's references copy another game's: things the other players built or dropped, which each game
+     * has only as its own new reference (form IDs FFxxxxxx). Kept in the save (the co-save), so a load still knows them.
+     * A reference a player's game made is named, in every game, by that player and its form ID there (net::madeBy):
+     * this game names its own by this player's name, and its copies as their originals. Things that came with a
+     * plugin are named by plugin.
      * Game thread only.
      */
     class CopiedRefs
@@ -24,18 +28,32 @@ namespace fo4vrmp
             return instance;
         }
 
-        // The shared name of this game's reference `ref`, or none for one the other game can't know
-        std::optional<net::FormRef> nameOf(RE::TESFormID ref) const;
-        // This game's reference the other game named so, or null
-        RE::TESObjectREFR* resolve(const net::FormRef& ref) const;
-        // Whether the other game's reference of this name already has a copy here
-        bool hasCopyOf(const net::FormRef& ref) const;
+        // This player's name, which names what this game makes; set when the link starts
+        void setSelf(std::string name)
+        {
+            _self = std::move(name);
+        }
 
-        void add(std::uint32_t remoteId, RE::TESFormID localId);
+        const std::string& self() const
+        {
+            return _self;
+        }
+
+        // The shared name of this game's reference `ref`, or none for one the other games can't know
+        std::optional<net::FormRef> nameOf(RE::TESFormID ref) const;
+        // This game's reference the other games named so, or null
+        RE::TESObjectREFR* resolve(const net::FormRef& ref) const;
+        // Whether the reference of this name, another player's, already has a copy here
+        bool hasCopyOf(const net::FormRef& ref) const;
+        // Whether `ref` names something another player's game made
+        bool isOthers(const net::FormRef& ref) const;
+
+        // `localId` is this game's copy of `original`, another player's
+        void add(const net::FormRef& original, RE::TESFormID localId);
         void forget(RE::TESFormID localId);
 
-        // As pairs of the other game's form ID and this game's
-        std::vector<std::pair<std::uint32_t, std::uint32_t>> all() const;
+        // As pairs of the original's name and this game's form ID
+        std::vector<std::pair<net::FormRef, RE::TESFormID>> all() const;
         void clear();
 
     private:
@@ -43,8 +61,9 @@ namespace fo4vrmp
         // given to a new reference, of another item, which isn't the copy
         bool stillCopy(RE::TESFormID local) const;
 
-        std::unordered_map<std::uint32_t, RE::TESFormID> _remoteToLocal;
-        std::unordered_map<RE::TESFormID, std::uint32_t> _localToRemote;
+        std::string _self;
+        std::map<std::pair<std::string, std::uint32_t>, RE::TESFormID> _originalToLocal; // by maker and their form ID
+        std::unordered_map<RE::TESFormID, net::FormRef> _localToOriginal;
         std::unordered_map<RE::TESFormID, RE::TESFormID> _localBase; // the base each copy had when added
     };
 }

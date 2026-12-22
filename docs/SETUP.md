@@ -145,6 +145,16 @@ Both of you install the mod, the same version.
 the Commonwealth), each other's character, moving with you. Tell me how smooth it looks: `iSmoothingDelayMs` trades
 smoothness for delay.
 
+### Step 4b: a third (and fourth) player
+
+Up to three players can join one host. Everyone joins the same host the same way (`sMode = "join"`, the host's
+address), everyone runs the same version of the mod, and each player picks a different `sPlayerName`: a game that
+joins with a name already taken is turned away ("a player in the game has your name"), and a fifth is told "the game
+is full".
+
+**You should see:** "<name> linked" for each player who joins, and each of them as their own character. When one
+leaves, only their character goes. The host still moves the enemies and other characters for everyone.
+
 ### Step 5: shared enemies
 
 Both of you rebuild first (`git pull`, then `cmake --build --preset custom-release`): this version speaks a new
@@ -244,9 +254,9 @@ Heisenberg isn't installed or gave no API, objects moved by hand aren't shared, 
    holding ... by hand" in your log, "the other player holds ..." in theirs).
 3. Put it down somewhere else (or throw it) and let go: about a second after it stops, it should jump to the same place
    in the other game ("HeisenbergSync: put down ... by hand").
-3. Try both of you at once, and check nothing grabs the other player's character oddly.
+4. Try both of you at once, and check nothing grabs the other player's character oddly.
 
-What's held in a hand isn't shown to the other player while it's held; only where it ends up is shared. If the game
+If the game
 crashes at start with Heisenberg and not without it, send the crash log (Buffout 4 writes it to
 `Documents\My Games\Fallout4VR\F4SE\`).
 

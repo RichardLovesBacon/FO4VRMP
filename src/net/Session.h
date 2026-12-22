@@ -1,7 +1,8 @@
 #pragma once
 
-// The network link to the other player, over ENet (UDP): one player hosts on a port and the other joins by address.
-// Phase 1 links two players: a host takes one peer. Not thread-safe: make every call from one thread, the game's.
+// The network link between the players, over ENet (UDP): one player hosts on a port and the others join it by address,
+// up to MAX_PLAYERS in all. The host relays what each player sends to the others, marked with who sent it, so every
+// game hears from every other. Not thread-safe: make every call from one thread, the game's.
 
 #include <cstdint>
 #include <memory>
@@ -29,15 +30,17 @@ namespace fo4vrmp::net
             Mode mode = Mode::Host;
             std::string address = "127.0.0.1"; // Join: the host's address or name
             std::uint16_t port = DEFAULT_PORT; // Host: the port to listen on; Join: the host's port
-            std::string name = "Player"; // our name, shown to the other player
+            std::string name = "Player"; // our name, shown to the other players: each player's must be their own
         };
 
-        // The other player said hello, with a matching protocol version
+        // A player is in the game with us, with a matching protocol version: for a player who joins, the host first
+        // and then each other player there
         struct Connected
         {
             std::string name;
         };
 
+        // A player left the game, or the link to them (for a player who joins, to the host and so to everyone) went
         struct Disconnected
         {
             std::string reason;
@@ -48,18 +51,31 @@ namespace fo4vrmp::net
             PoseFrame frame;
         };
 
-        // The other player runs another version of the mod; the link is dropped
+        // The other side runs another version of the mod; the link is dropped
         struct VersionMismatch
         {
             std::uint8_t theirVersion = 0;
         };
 
-        // The other player's game reports what happened to actors (ActorDamage, ActorKilled) and what its player did to
-        // the world (RefPickedUp, ContainerItems, RefActivated, RefUnlocked), and from the host, its actors (ActorStates,
-        // ActorSpawned) and the hurt our character there took (PlayerDamage)
-        using Event = std::variant<Connected, Disconnected, PoseReceived, VersionMismatch, ActorDamage, ActorKilled, RefPickedUp, ContainerItems, RefActivated, RefUnlocked,
-            ActorStates, ActorSpawned, PlayerDamage, BuildPlaced, BuildMoved, BuildRemoved, PlayerGear, PlayerFired, ItemDropped, WorldClock, PlayerTalking, RefMoved, HeldObjects,
-            ObjectHit>;
+        // The host turned us away (the game is full, or a player there has our name); a Join stops trying again
+        struct Refused
+        {
+            std::string reason;
+        };
+
+        // What the other players' games report: what happened to actors (ActorDamage, ActorKilled), what their player
+        // did to the world (RefPickedUp, ContainerItems, RefActivated, RefUnlocked and on), and from the host, its
+        // actors (ActorStates, ActorSpawned) and the hurt our character there took (PlayerDamage)
+        using Event = std::variant<Connected, Disconnected, PoseReceived, VersionMismatch, Refused, ActorDamage, ActorKilled, RefPickedUp, ContainerItems, RefActivated,
+            RefUnlocked, ActorStates, ActorSpawned, PlayerDamage, BuildPlaced, BuildMoved, BuildRemoved, PlayerGear, PlayerFired, ItemDropped, WorldClock, PlayerTalking,
+            RefMoved, HeldObjects, ObjectHit>;
+
+        // An event and the player it is about or came from
+        struct Received
+        {
+            PlayerId from = HOST_PLAYER;
+            Event event;
+        };
 
         Session();
         ~Session();
@@ -70,11 +86,11 @@ namespace fo4vrmp::net
         // trying to reach the host every few seconds until it does, and again after the link drops.
         bool start(const Config& config, std::string& error);
 
-        // Says goodbye to the other player and closes the link; safe to call when not started
+        // Says goodbye to the other players and closes the link; safe to call when not started
         void stop();
 
         // Handles the network's news without waiting: call once a frame. Returns what happened since the last call.
-        std::vector<Event> poll();
+        std::vector<Received> poll();
 
         // Sends our pose, unreliably: a lost one is replaced by the next. Does nothing while not connected.
         void sendPose(const PoseFrame& frame);
@@ -82,8 +98,8 @@ namespace fo4vrmp::net
         // Sends the state of the actors around the host, unreliably: a lost packet is replaced by the next
         void sendActorStates(const ActorStates& states);
 
-        // Sends what happened to an actor or the world, reliably and in order: one of the packets an Event can carry,
-        // from ActorDamage on. Does nothing while not connected.
+        // Sends what happened to an actor or the world, reliably and in order, to every other player (from a player
+        // who joined, through the host). Does nothing while not connected.
         void sendActorDamage(const ActorDamage& damage);
         void sendActorKilled(const ActorKilled& killed);
         void sendWorld(const RefPickedUp& picked);
@@ -91,7 +107,8 @@ namespace fo4vrmp::net
         void sendWorld(const RefActivated& activated);
         void sendWorld(const RefUnlocked& unlocked);
         void sendActorSpawned(const ActorSpawned& spawned);
-        void sendPlayerDamage(const PlayerDamage& damage);
+        // The host: to player `to` only, whose character in the host's game was hurt
+        void sendPlayerDamage(PlayerId to, const PlayerDamage& damage);
         // What this player built, moved, or scrapped at a workshop
         void sendBuild(const BuildPlaced& placed);
         void sendBuild(const BuildMoved& moved);
@@ -108,10 +125,16 @@ namespace fo4vrmp::net
         void sendObjectHit(const ObjectHit& hit);
 
         bool isRunning() const;
-        // A link is up and the other player has said hello
+        // In a game with at least one other player: the host has a player who said hello, a player who joined was
+        // welcomed by the host
         bool isConnected() const;
+        // Our number in the game: HOST_PLAYER for the host, the host's choice for a player who joined (once welcomed)
+        PlayerId self() const;
+        // How many other players are in the game with us
+        std::size_t otherPlayers() const;
 
     private:
+        void sendToOthers(const Packet& packet, std::uint8_t channel, bool reliable);
         void sendReliable(const Packet& packet);
 
         struct Impl;

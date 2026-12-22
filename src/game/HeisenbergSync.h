@@ -43,10 +43,12 @@ namespace fo4vrmp
         // The other player put `moved.ref` down by hand: moved there here too
         void applyRemote(const net::RefMoved& moved);
 
-        // What the other player holds by hand now
-        void applyRemote(const net::HeldObjects& held, std::uint64_t nowMs);
-        // Each frame: holds the objects in the other player's hands where they last were
+        // What player `from` holds by hand now
+        void applyRemote(net::PlayerId from, const net::HeldObjects& held, std::uint64_t nowMs);
+        // Each frame: holds the objects in the other players' hands where they last were
         void driveRemote(std::uint64_t nowMs);
+        // Player `player` left: what they held is let go
+        void forget(net::PlayerId player);
 
         // Forget objects not yet at rest, as on a new link or a load
         void clear();
@@ -88,8 +90,14 @@ namespace fo4vrmp
             net::Vec3 angle;
         };
 
-        std::array<std::optional<RemoteHeld>, 2> _remoteHeld; // left, right
-        std::uint64_t _remoteHeldMs = 0;
+        struct RemoteHands
+        {
+            std::array<std::optional<RemoteHeld>, 2> held; // left, right
+            std::uint64_t lastMs = 0;
+        };
+        std::unordered_map<net::PlayerId, RemoteHands> _remoteHands;
+        void driveHands(RemoteHands& hands);
+
         bool _firstHeldLogged = false;
         bool _firstRemoteHeldLogged = false;
         bool _missingHeldLogged = false;

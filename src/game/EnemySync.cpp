@@ -15,7 +15,7 @@ namespace fo4vrmp
         using forms::describe;
     }
 
-    void EnemySync::update(net::Session& session, const std::uint64_t nowMs, const RE::Actor* avatar)
+    void EnemySync::update(net::Session& session, const std::uint64_t nowMs)
     {
         const auto health = actors::healthAV();
         if (!health) {
@@ -23,7 +23,7 @@ namespace fo4vrmp
         }
         const auto& spawned = SpawnedActors::get();
         int unshared = 0;
-        actors::forEachNearby(avatar, [&](RE::Actor* actor) {
+        actors::forEachNearby([&](RE::Actor* actor) {
             const auto ref = spawned.refOf(actor);
             const bool dead = actor->IsDead(false);
             if (!ref) {

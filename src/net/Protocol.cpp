@@ -215,7 +215,34 @@ namespace fo4vrmp::net
         }
     }
 
-    std::vector<std::uint8_t> encode(const Packet& packet)
+    namespace
+    {
+        constexpr std::size_t SENDER_OFFSET = 6; // after the magic, the version and the type
+
+        bool hasSender(std::span<const std::uint8_t> bytes)
+        {
+            return bytes.size() > SENDER_OFFSET && bytes[5] != static_cast<std::uint8_t>(PacketType::Hello);
+        }
+    }
+
+    std::optional<PlayerId> senderOf(std::span<const std::uint8_t> bytes)
+    {
+        if (!hasSender(bytes)) {
+            return std::nullopt;
+        }
+        return bytes[SENDER_OFFSET];
+    }
+
+    bool setSender(std::span<std::uint8_t> bytes, const PlayerId from)
+    {
+        if (!hasSender(bytes)) {
+            return false;
+        }
+        bytes[SENDER_OFFSET] = from;
+        return true;
+    }
+
+    std::vector<std::uint8_t> encode(const Packet& packet, const PlayerId from)
     {
         Writer w;
         std::visit(
@@ -338,6 +365,18 @@ namespace fo4vrmp::net
                     writeHeader(w, PacketType::ObjectHit);
                     writeFormRef(w, p.ref);
                     w.f32(p.damage);
+                } else if constexpr (std::is_same_v<T, Welcome>) {
+                    writeHeader(w, PacketType::Welcome);
+                    w.u8(p.you);
+                } else if constexpr (std::is_same_v<T, PlayerJoined>) {
+                    writeHeader(w, PacketType::PlayerJoined);
+                    w.u8(p.player);
+                    const std::size_t size = std::min(p.name.size(), MAX_NAME_LENGTH);
+                    w.u8(static_cast<std::uint8_t>(size));
+                    w.bytes(p.name.data(), size);
+                } else if constexpr (std::is_same_v<T, PlayerLeft>) {
+                    writeHeader(w, PacketType::PlayerLeft);
+                    w.u8(p.player);
                 } else if constexpr (std::is_same_v<T, PlayerFired>) {
                     writeHeader(w, PacketType::PlayerFired);
                     w.u8(p.shots);
@@ -351,7 +390,11 @@ namespace fo4vrmp::net
                 }
             },
             packet);
-        return w.take();
+        auto bytes = w.take();
+        if (!std::holds_alternative<Hello>(packet)) {
+            bytes.insert(bytes.begin() + SENDER_OFFSET, from);
+        }
+        return bytes;
     }
 
     std::optional<Packet> decode(std::span<const std::uint8_t> bytes)
@@ -379,6 +422,10 @@ namespace fo4vrmp::net
         }
 
         if (version != PROTOCOL_VERSION) {
+            return std::nullopt;
+        }
+        const PlayerId from = r.u8();
+        if (!r.ok() || from >= MAX_PLAYERS) {
             return std::nullopt;
         }
 
@@ -642,6 +689,35 @@ namespace fo4vrmp::net
                 x.sound = sound;
             }
             if (r.remaining() != 0) {
+                return std::nullopt;
+            }
+            return x;
+        }
+        case PacketType::Welcome: {
+            Welcome x;
+            x.you = r.u8();
+            if (!r.ok() || r.remaining() != 0 || x.you == HOST_PLAYER || x.you >= MAX_PLAYERS) {
+                return std::nullopt;
+            }
+            return x;
+        }
+        case PacketType::PlayerJoined: {
+            PlayerJoined x;
+            x.player = r.u8();
+            const std::size_t size = r.u8();
+            if (!r.ok() || x.player >= MAX_PLAYERS || size > MAX_NAME_LENGTH) {
+                return std::nullopt;
+            }
+            x.name = r.string(size);
+            if (!r.ok() || r.remaining() != 0) {
+                return std::nullopt;
+            }
+            return x;
+        }
+        case PacketType::PlayerLeft: {
+            PlayerLeft x;
+            x.player = r.u8();
+            if (!r.ok() || r.remaining() != 0 || x.player >= MAX_PLAYERS) {
                 return std::nullopt;
             }
             return x;

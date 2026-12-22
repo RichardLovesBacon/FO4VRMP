@@ -23,6 +23,11 @@ namespace fo4vrmp
             const auto base = ref ? ref->GetObjectReference() : nullptr;
             return base ? base->GetFormID() : 0;
         }
+
+        std::pair<std::string, std::uint32_t> keyOf(const net::FormRef& ref)
+        {
+            return { std::string(net::makerOf(ref).value_or("")), ref.localId };
+        }
     }
 
     bool CopiedRefs::stillCopy(const RE::TESFormID local) const
@@ -37,64 +42,80 @@ namespace fo4vrmp
         if (!isSpawned(ref)) {
             return forms::refOf(ref);
         }
-        if (const auto it = _localToRemote.find(ref); it != _localToRemote.end() && stillCopy(ref)) {
-            return net::FormRef{ std::string(net::BUILT_BY_RECEIVER), it->second };
+        if (const auto it = _localToOriginal.find(ref); it != _localToOriginal.end() && stillCopy(ref)) {
+            return it->second;
         }
-        return net::FormRef{ std::string(net::BUILT_BY_SENDER), ref };
+        if (_self.empty()) {
+            return std::nullopt;
+        }
+        return net::madeBy(_self, ref);
     }
 
     RE::TESObjectREFR* CopiedRefs::resolve(const net::FormRef& ref) const
     {
+        const auto maker = net::makerOf(ref);
+        if (!maker) {
+            return forms::lookupLoadedRef(ref);
+        }
         RE::TESFormID local = 0;
-        if (ref.plugin == net::BUILT_BY_SENDER) {
-            const auto it = _remoteToLocal.find(ref.localId);
-            local = it != _remoteToLocal.end() && stillCopy(it->second) ? it->second : 0;
-        } else if (ref.plugin == net::BUILT_BY_RECEIVER) {
+        if (*maker == _self) {
             local = isSpawned(ref.localId) ? ref.localId : 0;
         } else {
-            return forms::lookupLoadedRef(ref);
+            const auto it = _originalToLocal.find(keyOf(ref));
+            local = it != _originalToLocal.end() && stillCopy(it->second) ? it->second : 0;
         }
         return refById(local);
     }
 
     bool CopiedRefs::hasCopyOf(const net::FormRef& ref) const
     {
-        return ref.plugin == net::BUILT_BY_SENDER && _remoteToLocal.contains(ref.localId);
+        return isOthers(ref) && _originalToLocal.contains(keyOf(ref));
     }
 
-    void CopiedRefs::add(const std::uint32_t remoteId, const RE::TESFormID localId)
+    bool CopiedRefs::isOthers(const net::FormRef& ref) const
+    {
+        const auto maker = net::makerOf(ref);
+        return maker && *maker != _self;
+    }
+
+    void CopiedRefs::add(const net::FormRef& original, const RE::TESFormID localId)
     {
         // either side may have been a pair before: those pairs go
-        if (const auto it = _remoteToLocal.find(remoteId); it != _remoteToLocal.end()) {
-            _localToRemote.erase(it->second);
+        const auto key = keyOf(original);
+        if (const auto it = _originalToLocal.find(key); it != _originalToLocal.end()) {
+            _localToOriginal.erase(it->second);
             _localBase.erase(it->second);
         }
-        if (const auto it = _localToRemote.find(localId); it != _localToRemote.end()) {
-            _remoteToLocal.erase(it->second);
+        if (const auto it = _localToOriginal.find(localId); it != _localToOriginal.end()) {
+            _originalToLocal.erase(keyOf(it->second));
         }
-        _remoteToLocal[remoteId] = localId;
-        _localToRemote[localId] = remoteId;
+        _originalToLocal[key] = localId;
+        _localToOriginal[localId] = original;
         _localBase[localId] = baseOf(localId);
     }
 
     void CopiedRefs::forget(const RE::TESFormID localId)
     {
-        if (const auto it = _localToRemote.find(localId); it != _localToRemote.end()) {
-            _remoteToLocal.erase(it->second);
-            _localToRemote.erase(it);
+        if (const auto it = _localToOriginal.find(localId); it != _localToOriginal.end()) {
+            _originalToLocal.erase(keyOf(it->second));
+            _localToOriginal.erase(it);
         }
         _localBase.erase(localId);
     }
 
-    std::vector<std::pair<std::uint32_t, std::uint32_t>> CopiedRefs::all() const
+    std::vector<std::pair<net::FormRef, RE::TESFormID>> CopiedRefs::all() const
     {
-        return { _remoteToLocal.begin(), _remoteToLocal.end() };
+        std::vector<std::pair<net::FormRef, RE::TESFormID>> pairs;
+        for (const auto& [local, original] : _localToOriginal) {
+            pairs.emplace_back(original, local);
+        }
+        return pairs;
     }
 
     void CopiedRefs::clear()
     {
-        _remoteToLocal.clear();
-        _localToRemote.clear();
+        _originalToLocal.clear();
+        _localToOriginal.clear();
         _localBase.clear();
     }
 }

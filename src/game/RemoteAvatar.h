@@ -35,9 +35,10 @@ namespace fo4vrmp
         // Drop the NPC without touching it: its world is gone, as after a load
         void forget();
 
-        // Removes other copies of the avatar's NPC near the player: ones left by an earlier link, or in a save made
-        // while linked. Only actors the game placed at run time (form IDs FFxxxxxx) are touched.
-        void removeStrays(const Settings& settings);
+        // Removes copies of the avatars' NPC near the player that aren't a player's character now (actors::isStandIn):
+        // ones left by an earlier link, or in a save made while linked. Only actors the game placed at run time (form
+        // IDs FFxxxxxx) are touched.
+        static void removeStrays(const Settings& settings);
 
         bool isSpawned() const;
 

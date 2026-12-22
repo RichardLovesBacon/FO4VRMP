@@ -230,7 +230,7 @@ namespace fo4vrmp
 
     void WorldSync::applyRemote(const net::ItemDropped& dropped)
     {
-        if (CopiedRefs::get().hasCopyOf(dropped.item)) {
+        if (!CopiedRefs::get().isOthers(dropped.item) || CopiedRefs::get().hasCopyOf(dropped.item)) {
             return;
         }
         const auto player = game::getPlayer();
@@ -251,7 +251,7 @@ namespace fo4vrmp
         run(std::format("{:08X}.SetPos X {:.2f}", ref->GetFormID(), dropped.pos.x));
         run(std::format("{:08X}.SetPos Y {:.2f}", ref->GetFormID(), dropped.pos.y));
         run(std::format("{:08X}.SetPos Z {:.2f}", ref->GetFormID(), dropped.pos.z + 10.0f));
-        CopiedRefs::get().add(dropped.item.localId, ref->GetFormID());
+        CopiedRefs::get().add(dropped.item, ref->GetFormID());
         logger::info("WorldSync: the other player dropped {} of {}, placed as {:08X}", dropped.count, describe(dropped.base), ref->GetFormID());
     }
 

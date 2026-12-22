@@ -1,5 +1,8 @@
 #pragma once
 
+#include <map>
+#include <string>
+
 #include "Config.h"
 #include "core/ModBase.h"
 #include "core/game/CoSave.h"
@@ -8,6 +11,7 @@
 #include "game/ClockSync.h"
 #include "game/DestructSync.h"
 #include "game/EnemySync.h"
+#include "game/GameActors.h"
 #include "game/GearSync.h"
 #include "game/HeisenbergSync.h"
 #include "game/RemoteAvatar.h"
@@ -50,36 +54,51 @@ namespace fo4vrmp
             bool operator==(const LinkSettings&) const = default;
         };
 
+        // Another player in the game, and their character here
+        struct RemotePlayer
+        {
+            std::string name;
+            net::PoseBuffer poses;
+            // their last pose, which their character keeps through a pause in the link (a load screen)
+            std::optional<net::PoseFrame> lastPose;
+            RemoteAvatar avatar;
+            GearSync gear; // what their character wears and holds, and their gunshots
+            std::uint64_t lastSpaceWarningMs = 0;
+        };
+        // the mirror test's character, kept as a player of its own
+        static constexpr net::PlayerId MIRROR_PLAYER = static_cast<net::PlayerId>(net::MAX_PLAYERS);
+
         void installLateHook();
         void applyConfig();
         void handleNetworkEvents(std::uint64_t nowMs);
-        void applyWorldEvent(const net::Session::Event& event, std::uint64_t nowMs);
-        void updateAvatar(const std::optional<net::PoseFrame>& local, std::uint64_t nowMs);
+        void applyPlayerEvent(net::PlayerId from, const net::Session::Event& event, std::uint64_t nowMs);
+        void applyWorldEvent(net::PlayerId from, const net::Session::Event& event, std::uint64_t nowMs);
+        void onPlayerJoined(net::PlayerId player, const std::string& name);
+        void onPlayerLeft(net::PlayerId player, const std::string& reason);
+        void updateAvatars(const std::optional<net::PoseFrame>& local, std::uint64_t nowMs);
         void dropLinkedWorld();
         RemoteAvatar::Settings avatarSettings() const;
         void sendLocalPose(const std::optional<net::PoseFrame>& local, std::uint64_t nowMs);
+        RemotePlayer& remotePlayer(net::PlayerId player);
+        RE::Actor* standInOf(net::PlayerId player) const;
+        actors::StandIns standIns() const;
 
         net::Session _session;
-        net::PoseBuffer _remotePoses;
-        RemoteAvatar _avatar;
+        std::map<net::PlayerId, RemotePlayer> _players;
         EnemySync _enemies;
         ActorSync _actors;
         WorldSync _world;
         BuildSync _building;
-        GearSync _gear;
+        GearSync _gear; // this player's gear and shots, sent
         ClockSync _clock;
         TalkSync _talk;
         HeisenbergSync _hands;
         DestructSync _destruct;
 
         LinkSettings _link;
-        std::string _peerName;
         std::uint32_t _sendSeq = 0;
         std::uint64_t _nextSendMs = 0;
-        std::uint64_t _lastSpaceWarningMs = 0;
         std::uint64_t _nextStraySweepMs = 0;
-        // the other player's last pose, which their character keeps through a pause in the link (a load screen)
-        std::optional<net::PoseFrame> _lastRemote;
         // the player's place (PoseFrame::spaceId) as of the last frame, for what the network brings before this frame's
         std::optional<std::uint32_t> _localSpaceId;
         bool _lateHookInstalled = false;

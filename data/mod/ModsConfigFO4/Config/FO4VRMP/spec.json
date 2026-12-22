@@ -154,7 +154,7 @@
           "type": "textinput",
           "valueType": "string",
           "text": "Your name",
-          "help": "What the other player sees you called.",
+          "help": "What the other players see you called. Each player needs a different name.",
           "default": "Player",
           "valueOptions": {
             "allowEmpty": false,

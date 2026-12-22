@@ -14,7 +14,7 @@
 # A Windows path goes in single quotes, where a backslash is just a backslash: 'Textures\FO4VRMP\icon.dds'.
 
 
-# What the mod does: "off"; "host", waiting for the other player to join; "join", linking to a host
+# What the mod does: "off"; "host", waiting for others to join (up to 3); "join", linking to a host
 # at sAddress; or "mirror", a test with no network that puts a copy of you in front of you.
 # A change takes effect at once: the link is closed and opened again.
 sMode = "off"
@@ -26,7 +26,7 @@ sAddress = "127.0.0.1"
 # unless both use a VPN such as Tailscale.
 iPort = 27960
 
-# Your name, as the other player sees it.
+# Your name, as the other players see it. Each player in a game needs a different one.
 sPlayerName = "Player"
 
 # How many times a second your pose is sent.

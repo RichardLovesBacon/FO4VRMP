@@ -36,7 +36,7 @@ TEST_CASE("Protocol: a pose survives encode and decode exactly")
 
 TEST_CASE("Protocol: a pose packet is 130 bytes")
 {
-    REQUIRE(encode(fullPose()).size() == 6 + 12 + 4 * 28);
+    REQUIRE(encode(fullPose()).size() == 7 + 12 + 4 * 28);
 }
 
 TEST_CASE("Protocol: hello carries the name, cut to the longest allowed")
@@ -124,20 +124,20 @@ TEST_CASE("Protocol: actor damage survives encode and decode exactly")
 TEST_CASE("Protocol: actor damage is header, plugin length, plugin, local ID, amount")
 {
     const auto bytes = encode(ActorDamage{ { "Fallout4.esm", 0x0001A4F2 }, 1.0f });
-    REQUIRE(bytes.size() == 6 + 1 + 12 + 4 + 4);
+    REQUIRE(bytes.size() == 7 + 1 + 12 + 4 + 4);
     REQUIRE(bytes[5] == static_cast<std::uint8_t>(PacketType::ActorDamage));
-    REQUIRE(bytes[6] == 12);
-    REQUIRE(bytes[19] == 0xF2);
-    REQUIRE(bytes[20] == 0xA4);
-    REQUIRE(bytes[21] == 0x01);
-    REQUIRE(bytes[22] == 0x00);
+    REQUIRE(bytes[7] == 12);
+    REQUIRE(bytes[20] == 0xF2);
+    REQUIRE(bytes[21] == 0xA4);
+    REQUIRE(bytes[22] == 0x01);
+    REQUIRE(bytes[23] == 0x00);
 }
 
 TEST_CASE("Protocol: actor killed survives encode and decode exactly")
 {
     const ActorKilled killed{ { "DLCCoast.esm", 0x00000ABC } };
     const auto bytes = encode(killed);
-    REQUIRE(bytes.size() == 6 + 1 + 12 + 4);
+    REQUIRE(bytes.size() == 7 + 1 + 12 + 4);
     REQUIRE(bytes[5] == static_cast<std::uint8_t>(PacketType::ActorKilled));
     const auto decoded = decodeBytes(bytes);
     REQUIRE(decoded);
@@ -202,10 +202,10 @@ TEST_CASE("Protocol: the world packets survive encode and decode exactly")
 TEST_CASE("Protocol: the world packets' sizes and types")
 {
     const FormRef ref{ "Fallout4.esm", 1 }; // 1 + 12 + 4 bytes
-    REQUIRE(encode(RefPickedUp{ ref }).size() == 6 + 17);
-    REQUIRE(encode(ContainerItems{ ref, ref, -3 }).size() == 6 + 17 + 17 + 4);
-    REQUIRE(encode(RefActivated{ ref }).size() == 6 + 17);
-    REQUIRE(encode(RefUnlocked{ ref }).size() == 6 + 17);
+    REQUIRE(encode(RefPickedUp{ ref }).size() == 7 + 17);
+    REQUIRE(encode(ContainerItems{ ref, ref, -3 }).size() == 7 + 17 + 17 + 4);
+    REQUIRE(encode(RefActivated{ ref }).size() == 7 + 17);
+    REQUIRE(encode(RefUnlocked{ ref }).size() == 7 + 17);
     REQUIRE(encode(RefPickedUp{ ref })[5] == static_cast<std::uint8_t>(PacketType::RefPickedUp));
     REQUIRE(encode(ContainerItems{ ref, ref, 1 })[5] == static_cast<std::uint8_t>(PacketType::ContainerItems));
     REQUIRE(encode(RefActivated{ ref })[5] == static_cast<std::uint8_t>(PacketType::RefActivated));
@@ -216,11 +216,11 @@ TEST_CASE("Protocol: the item count is a signed little-endian 32-bit number")
 {
     const FormRef ref{ "A", 1 }; // 1 + 1 + 4 = 6 bytes
     const auto bytes = encode(ContainerItems{ ref, ref, -2 });
-    REQUIRE(bytes.size() == 6 + 6 + 6 + 4);
-    REQUIRE(bytes[18] == 0xFE);
-    REQUIRE(bytes[19] == 0xFF);
+    REQUIRE(bytes.size() == 7 + 6 + 6 + 4);
+    REQUIRE(bytes[19] == 0xFE);
     REQUIRE(bytes[20] == 0xFF);
     REQUIRE(bytes[21] == 0xFF);
+    REQUIRE(bytes[22] == 0xFF);
 }
 
 TEST_CASE("Protocol: damaged world packets are dropped")
@@ -238,9 +238,9 @@ TEST_CASE("Protocol: damaged world packets are dropped")
     REQUIRE_FALSE(decodeBytes(encode(ContainerItems{ ref, { "", 1 }, 2 })));
 }
 
-TEST_CASE("Protocol: version 12 adds the objects held by hand and hits on objects to version 10")
+TEST_CASE("Protocol: version 13 adds more players, the objects held by hand and hits on objects to version 10")
 {
-    REQUIRE(PROTOCOL_VERSION == 12);
+    REQUIRE(PROTOCOL_VERSION == 13);
 }
 
 TEST_CASE("Protocol: a hit on an object survives encode and decode exactly")
@@ -292,9 +292,9 @@ TEST_CASE("Protocol: actor states survive encode and decode exactly")
 TEST_CASE("Protocol: actor states are header, time, space, count, then per actor its ref, position, heading, speed, flags, direction")
 {
     ActorStates states{ 1, 7, { { { "A", 1 }, { 0.0f, 0.0f, 0.0f }, 0.0f, 0.0f, 0 } } }; // ref 6 + 12 + 4 + 4 + 1 + 4 bytes
-    REQUIRE(encode(states).size() == 6 + 4 + 4 + 1 + 27 + 4);
+    REQUIRE(encode(states).size() == 7 + 4 + 4 + 1 + 27 + 4);
     REQUIRE(encode(states)[5] == static_cast<std::uint8_t>(PacketType::ActorStates));
-    REQUIRE(encode(ActorStates{ 1, 7, {} }).size() == 6 + 4 + 4 + 1);
+    REQUIRE(encode(ActorStates{ 1, 7, {} }).size() == 7 + 4 + 4 + 1);
 }
 
 TEST_CASE("Protocol: actor states hold at most MAX_ACTOR_STATES, the rest are left out")
@@ -321,7 +321,7 @@ TEST_CASE("Protocol: damaged actor states are dropped")
     REQUIRE_FALSE(decodeBytes(longPacket));
 
     auto tooMany = encode(ActorStates{ 1, 1, {} });
-    tooMany[14] = static_cast<std::uint8_t>(MAX_ACTOR_STATES + 1);
+    tooMany[15] = static_cast<std::uint8_t>(MAX_ACTOR_STATES + 1);
     REQUIRE_FALSE(decodeBytes(tooMany));
 
     auto nan = someStates();
@@ -345,7 +345,7 @@ TEST_CASE("Protocol: actor spawned survives encode and decode exactly")
 {
     const ActorSpawned spawned{ 0xFF0012AB, { "Fallout4.esm", 0x0001D9A1 }, { 10.0f, -20.0f, 30.5f }, 2.0f };
     const auto bytes = encode(spawned);
-    REQUIRE(bytes.size() == 6 + 4 + 17 + 12 + 4);
+    REQUIRE(bytes.size() == 7 + 4 + 17 + 12 + 4);
     REQUIRE(bytes[5] == static_cast<std::uint8_t>(PacketType::ActorSpawned));
     const auto decoded = decodeBytes(bytes);
     REQUIRE(decoded);
@@ -359,7 +359,7 @@ TEST_CASE("Protocol: actor spawned survives encode and decode exactly")
 TEST_CASE("Protocol: player damage survives encode and decode, and must be a positive finite number")
 {
     const auto bytes = encode(PlayerDamage{ 12.5f });
-    REQUIRE(bytes.size() == 6 + 4);
+    REQUIRE(bytes.size() == 7 + 4);
     REQUIRE(bytes[5] == static_cast<std::uint8_t>(PacketType::PlayerDamage));
     REQUIRE(std::get<PlayerDamage>(*decodeBytes(bytes)) == PlayerDamage{ 12.5f });
     REQUIRE_FALSE(decodeBytes(encode(PlayerDamage{ 0.0f })));
@@ -369,12 +369,12 @@ TEST_CASE("Protocol: player damage survives encode and decode, and must be a pos
 
 TEST_CASE("Protocol: build packets survive encode and decode, and need finite places")
 {
-    const BuildPlaced placed{ { std::string(BUILT_BY_SENDER), 0xFF001234 }, { "Fallout4.esm", 0x1F2A3 }, { 10.0f, -20.0f, 30.5f }, { 0.0f, 0.0f, 1.5f } };
+    const BuildPlaced placed{ { "#Hosty", 0xFF001234 }, { "Fallout4.esm", 0x1F2A3 }, { 10.0f, -20.0f, 30.5f }, { 0.0f, 0.0f, 1.5f } };
     const auto bytes = encode(placed);
     REQUIRE(bytes[5] == static_cast<std::uint8_t>(PacketType::BuildPlaced));
     REQUIRE(std::get<BuildPlaced>(*decodeBytes(bytes)) == placed);
 
-    const BuildMoved moved{ { std::string(BUILT_BY_RECEIVER), 0xFF000042 }, { 1.0f, 2.0f, 3.0f }, { 0.1f, 0.2f, 0.3f } };
+    const BuildMoved moved{ { "#Joiny", 0xFF000042 }, { 1.0f, 2.0f, 3.0f }, { 0.1f, 0.2f, 0.3f } };
     REQUIRE(std::get<BuildMoved>(*decodeBytes(encode(moved))) == moved);
 
     const BuildRemoved removed{ { "Fallout4.esm", 0x5555 } };
@@ -427,7 +427,7 @@ TEST_CASE("Protocol: gear and shots survive encode and decode")
 
 TEST_CASE("Protocol: dropped items and the world clock survive encode and decode")
 {
-    const ItemDropped dropped{ { std::string(BUILT_BY_SENDER), 0xFF000ABC }, { "Fallout4.esm", 0x59B02 }, 3, { 1.0f, 2.0f, 3.0f } };
+    const ItemDropped dropped{ { "#Hosty", 0xFF000ABC }, { "Fallout4.esm", 0x59B02 }, 3, { 1.0f, 2.0f, 3.0f } };
     const auto bytes = encode(dropped);
     REQUIRE(bytes[5] == static_cast<std::uint8_t>(PacketType::ItemDropped));
     REQUIRE(std::get<ItemDropped>(*decodeBytes(bytes)) == dropped);
@@ -452,7 +452,7 @@ TEST_CASE("Protocol: who a player talks to survives encode and decode")
     REQUIRE(std::get<PlayerTalking>(*decodeBytes(encode(PlayerTalking{}))) == PlayerTalking{});
 
     auto badFlag = encode(PlayerTalking{});
-    badFlag[6] = 2;
+    badFlag[7] = 2;
     REQUIRE_FALSE(decodeBytes(badFlag));
     auto cut = bytes;
     cut.pop_back();
@@ -467,4 +467,49 @@ TEST_CASE("Math: turnToward goes the shorter way round, at most a step at a time
     // across the +-pi seam, and from the game's 0 to 2 pi headings
     REQUIRE(std::abs(turnToward(3.1f, -3.1f, 0.02f) - 3.12f) < 1e-4f);
     REQUIRE(std::abs(turnToward(6.2f, 0.1f, 1.0f) - 0.1f) < 1e-4f);
+}
+
+TEST_CASE("Protocol: every packet but a Hello names the player it comes from, which the host can rewrite")
+{
+    auto bytes = encode(ActorKilled{ { "Fallout4.esm", 0x1 } }, 2);
+    REQUIRE(senderOf(bytes) == std::optional<PlayerId>{ 2 });
+    REQUIRE(setSender(bytes, 3));
+    REQUIRE(senderOf(bytes) == std::optional<PlayerId>{ 3 });
+    REQUIRE(std::get<ActorKilled>(*decodeBytes(bytes)) == ActorKilled{ { "Fallout4.esm", 0x1 } });
+
+    REQUIRE(senderOf(encode(ActorKilled{ { "Fallout4.esm", 0x1 } })) == std::optional<PlayerId>{ HOST_PLAYER });
+
+    auto hello = encode(Hello{ PROTOCOL_VERSION, "Hosty" });
+    REQUIRE_FALSE(senderOf(hello));
+    REQUIRE_FALSE(setSender(hello, 1));
+    REQUIRE(std::get<Hello>(*decodeBytes(hello)).name == "Hosty");
+
+    auto stranger = encode(Bye{}, 1);
+    stranger[6] = static_cast<std::uint8_t>(MAX_PLAYERS);
+    REQUIRE_FALSE(decodeBytes(stranger));
+}
+
+TEST_CASE("Protocol: who is in the game survives encode and decode exactly")
+{
+    REQUIRE(std::get<Welcome>(*decodeBytes(encode(Welcome{ 2 }))) == Welcome{ 2 });
+    REQUIRE_FALSE(decodeBytes(encode(Welcome{ HOST_PLAYER })));
+    REQUIRE_FALSE(decodeBytes(encode(Welcome{ static_cast<PlayerId>(MAX_PLAYERS) })));
+
+    const PlayerJoined joined{ 3, "SJ" };
+    REQUIRE(std::get<PlayerJoined>(*decodeBytes(encode(joined))) == joined);
+    REQUIRE(std::get<PlayerJoined>(*decodeBytes(encode(PlayerJoined{ 1, std::string(MAX_NAME_LENGTH + 5, 'x') }))).name.size() == MAX_NAME_LENGTH);
+    REQUIRE_FALSE(decodeBytes(encode(PlayerJoined{ static_cast<PlayerId>(MAX_PLAYERS), "x" })));
+
+    REQUIRE(std::get<PlayerLeft>(*decodeBytes(encode(PlayerLeft{ 1 }))) == PlayerLeft{ 1 });
+    REQUIRE_FALSE(decodeBytes(encode(PlayerLeft{ static_cast<PlayerId>(MAX_PLAYERS) })));
+}
+
+TEST_CASE("Protocol: what a player's game made is named by that player")
+{
+    const auto ref = madeBy("SJ", 0xFF0010A8);
+    REQUIRE(ref.plugin == "#SJ");
+    REQUIRE(ref.localId == 0xFF0010A8);
+    REQUIRE(makerOf(ref) == std::optional<std::string_view>{ "SJ" });
+    REQUIRE_FALSE(makerOf({ "Fallout4.esm", 0x1 }));
+    REQUIRE_FALSE(makerOf({ "#", 0x1 }));
 }

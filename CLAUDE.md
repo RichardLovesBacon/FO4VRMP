@@ -2,7 +2,7 @@
 
 FO4VR Multiplayer (`FO4VRMP`) is a C++23 F4SE plugin for Fallout 4 VR, built on the [FO4 Common Framework](external/FO4-CommonFramework/README.md).
 
-Phase 1 multiplayer: two players link over ENet (one hosts, one joins), send their pose (feet and heading, headset, both controllers) ~30 times a second, and each sees the other as an NPC placed with PlaceAtMe, moved to their feet each frame, with its head turned and arms bent (two-bone IK) toward the headset and controllers. Nothing else is shared. The plan and its steps: `docs/SETUP.md`.
+Multiplayer for up to four players over ENet: one hosts, up to three join, and the host relays each player's packets to the others. Each player sends their pose (feet and heading, headset, both controllers) ~30 times a second and sees each other player as an NPC placed with PlaceAtMe, moved to their feet each frame, with its head turned and arms bent (two-bone IK) toward the headset and controllers. Enemies (the host's game moves them), the world, building, gear, gunshots, conversations and Heisenberg hands are shared too. The plan and its steps: `docs/SETUP.md`.
 
 ## Build and test
 

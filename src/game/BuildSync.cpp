@@ -135,7 +135,7 @@ namespace fo4vrmp
 
     void BuildSync::applyRemote(const net::BuildPlaced& placed)
     {
-        if (placed.item.plugin != net::BUILT_BY_SENDER || CopiedRefs::get().hasCopyOf(placed.item)) {
+        if (!CopiedRefs::get().isOthers(placed.item) || CopiedRefs::get().hasCopyOf(placed.item)) {
             return;
         }
         const auto player = game::getPlayer();
@@ -155,7 +155,7 @@ namespace fo4vrmp
         }
         // placed at the player first by some kinds of object: put it where it was built
         moveRefByConsole(ref.get(), placed.pos, placed.angle);
-        CopiedRefs::get().add(placed.item.localId, ref->GetFormID());
+        CopiedRefs::get().add(placed.item, ref->GetFormID());
         logger::info("BuildSync: the other player built {} ({:08X} there), placed as {:08X}", forms::describe(placed.base), placed.item.localId, ref->GetFormID());
     }
 

@@ -78,21 +78,31 @@ int main(int argc, char** argv)
     const auto start = clock::now();
     constexpr auto tick = std::chrono::milliseconds(33);  // ~30 poses a second, as the mod sends
     std::optional<PoseFrame> anchor;
+    std::optional<PlayerId> anchorPlayer;
     std::uint32_t seq = 0;
     auto nextTick = clock::now();
     auto lastStatus = clock::now();
 
     for (;;) {
-        for (const auto& event : session.poll()) {
+        for (const auto& [from, event] : session.poll()) {
             if (const auto* c = std::get_if<Session::Connected>(&event)) {
-                std::printf("fakepeer: linked to '%s'\n", c->name.c_str());
+                std::printf("fakepeer: '%s' (player %u) is in the game\n", c->name.c_str(), from);
             } else if (const auto* d = std::get_if<Session::Disconnected>(&event)) {
-                std::printf("fakepeer: %s\n", d->reason.c_str());
-                anchor.reset();
+                std::printf("fakepeer: player %u: %s\n", from, d->reason.c_str());
+                if (anchorPlayer == from || !session.isConnected()) {
+                    anchor.reset();
+                    anchorPlayer.reset();
+                }
+            } else if (const auto* refused = std::get_if<Session::Refused>(&event)) {
+                std::fprintf(stderr, "fakepeer: the host turned us away: %s\n", refused->reason.c_str());
             } else if (const auto* v = std::get_if<Session::VersionMismatch>(&event)) {
                 std::fprintf(stderr, "fakepeer: the game runs protocol version %u and fakepeer %u: rebuild one of them\n", v->theirVersion, PROTOCOL_VERSION);
             } else if (const auto* p = std::get_if<Session::PoseReceived>(&event)) {
-                anchor = p->frame;
+                // the first player whose pose comes is the one it plays beside
+                if (!anchorPlayer || *anchorPlayer == from) {
+                    anchorPlayer = from;
+                    anchor = p->frame;
+                }
             } else if (const auto* damage = std::get_if<ActorDamage>(&event)) {
                 std::printf("fakepeer: the game says %s:%06X lost %.1f health\n", damage->actor.plugin.c_str(), damage->actor.localId, damage->amount);
             } else if (const auto* killed = std::get_if<ActorKilled>(&event)) {

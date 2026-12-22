@@ -13,6 +13,7 @@ Built on the [FO4 Common Framework](https://github.com/ArthurHub/FO4-CommonFrame
 ## Features
 
 - Host or join by IP address, over UDP (ENet), with a LAN, port forwarding or a VPN such as Tailscale
+- Up to four players: one hosts and up to three join; the host passes on what each player sends to the others
 - The other player's head and arms follow their headset and controllers (two-bone arm IK)
 - Movement smoothed over a short delay, so late or lost packets don't make them jitter
 - Their character shows only while you're in the same interior cell or the same worldspace
@@ -73,7 +74,7 @@ page of its in-game menu.
 | `sMode` | `"off"` | `"host"`, `"join"`, `"mirror"` (a test copy of you, no network) or `"off"` |
 | `sAddress` | `"127.0.0.1"` | For `join`: the host's IP address or name |
 | `iPort` | `27960` | The UDP port the host listens on |
-| `sPlayerName` | `"Player"` | Your name, as the other player sees it |
+| `sPlayerName` | `"Player"` | Your name, as the other players see it; each player needs a different one |
 | `iSendRateHz` | `30` | Pose updates sent per second |
 | `iSmoothingDelayMs` | `100` | How far behind the other player their body moves |
 | `bDriveBones` | `true` | Head and arms follow the headset and controllers |
