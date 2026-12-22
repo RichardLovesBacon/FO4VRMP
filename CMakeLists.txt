@@ -179,6 +179,9 @@ target_compile_options(${PROJECT_NAME}
 target_link_options(${PROJECT_NAME}
   PRIVATE
     /WX # Treat Linker Warnings as Errors
+    # but a corrupted type record in a build's PDB (LNK4020) only costs the debugger some symbols: the DLL is fine,
+    # and the PDB a crashed or interrupted build leaves behind shouldn't stop the next build
+    /IGNORE:4020
     "$<$<CONFIG:DEBUG>:/INCREMENTAL;/OPT:NOREF;/OPT:NOICF>"
     "$<$<CONFIG:Release,Tracy>:/INCREMENTAL:NO;/OPT:REF;/OPT:ICF;/DEBUG:FULL>"
 )
