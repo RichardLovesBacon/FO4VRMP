@@ -29,7 +29,10 @@ namespace fo4vrmp
         // Looks for Heisenberg and registers the callbacks; call once the game's data is loaded
         void init();
 
-        bool available() const { return _available; }
+        bool available() const
+        {
+            return _available;
+        }
 
         // Sends what the player's hands did since the last frame
         void update(net::Session& session, WorldSync& world, std::uint64_t nowMs);
