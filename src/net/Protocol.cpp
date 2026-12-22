@@ -289,6 +289,11 @@ namespace fo4vrmp::net
                     writeFormRef(w, p.item);
                     w.vec3(p.pos);
                     w.vec3(p.angle);
+                } else if constexpr (std::is_same_v<T, RefMoved>) {
+                    writeHeader(w, PacketType::RefMoved);
+                    writeFormRef(w, p.ref);
+                    w.vec3(p.pos);
+                    w.vec3(p.angle);
                 } else if constexpr (std::is_same_v<T, BuildRemoved>) {
                     writeHeader(w, PacketType::BuildRemoved);
                     writeFormRef(w, p.ref);
@@ -476,6 +481,18 @@ namespace fo4vrmp::net
         case PacketType::BuildMoved: {
             BuildMoved x;
             if (!readFormRef(r, x.item)) {
+                return std::nullopt;
+            }
+            x.pos = r.vec3();
+            x.angle = r.vec3();
+            if (!r.ok() || r.remaining() != 0 || !isFinite(x.pos) || !isFinite(x.angle)) {
+                return std::nullopt;
+            }
+            return x;
+        }
+        case PacketType::RefMoved: {
+            RefMoved x;
+            if (!readFormRef(r, x.ref)) {
                 return std::nullopt;
             }
             x.pos = r.vec3();

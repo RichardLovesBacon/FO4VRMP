@@ -282,6 +282,11 @@ namespace fo4vrmp::net
         sendReliable(talking);
     }
 
+    void Session::sendRefMoved(const RefMoved& moved)
+    {
+        sendReliable(moved);
+    }
+
     void Session::sendActorDamage(const ActorDamage& damage)
     {
         sendReliable(damage);

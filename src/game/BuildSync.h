@@ -8,6 +8,9 @@
 
 namespace fo4vrmp
 {
+    // Puts `ref` at `pos`, turned by `angle` (radians), with console commands, which move its collision too
+    void moveRefByConsole(const RE::TESObjectREFR* ref, const net::Vec3& pos, const net::Vec3& angle);
+
     /**
      * Shares settlement building: what one player builds at a workshop is placed in the other's game, and what they
      * move, scrap or store there is moved or removed in both. A thing built in one game is a copy in the other,

@@ -29,17 +29,17 @@ namespace fo4vrmp
             return radians * 180.0f / std::numbers::pi_v<float>;
         }
 
-        // Puts `ref` at `pos`, turned by `angle`, with console commands, which move its collision too
-        void moveRef(const RE::TESObjectREFR* ref, const net::Vec3& pos, const net::Vec3& angle)
-        {
-            const auto id = ref->GetFormID();
-            game::console::executeCommand(std::format("{:08X}.SetAngle X {:.3f}", id, degrees(angle.x)));
-            game::console::executeCommand(std::format("{:08X}.SetAngle Y {:.3f}", id, degrees(angle.y)));
-            game::console::executeCommand(std::format("{:08X}.SetAngle Z {:.3f}", id, degrees(angle.z)));
-            game::console::executeCommand(std::format("{:08X}.SetPos X {:.2f}", id, pos.x));
-            game::console::executeCommand(std::format("{:08X}.SetPos Y {:.2f}", id, pos.y));
-            game::console::executeCommand(std::format("{:08X}.SetPos Z {:.2f}", id, pos.z));
-        }
+    }
+
+    void moveRefByConsole(const RE::TESObjectREFR* ref, const net::Vec3& pos, const net::Vec3& angle)
+    {
+        const auto id = ref->GetFormID();
+        game::console::executeCommand(std::format("{:08X}.SetAngle X {:.3f}", id, degrees(angle.x)));
+        game::console::executeCommand(std::format("{:08X}.SetAngle Y {:.3f}", id, degrees(angle.y)));
+        game::console::executeCommand(std::format("{:08X}.SetAngle Z {:.3f}", id, degrees(angle.z)));
+        game::console::executeCommand(std::format("{:08X}.SetPos X {:.2f}", id, pos.x));
+        game::console::executeCommand(std::format("{:08X}.SetPos Y {:.2f}", id, pos.y));
+        game::console::executeCommand(std::format("{:08X}.SetPos Z {:.2f}", id, pos.z));
     }
 
     void BuildSync::registerSinks()
@@ -154,7 +154,7 @@ namespace fo4vrmp
             return;
         }
         // placed at the player first by some kinds of object: put it where it was built
-        moveRef(ref.get(), placed.pos, placed.angle);
+        moveRefByConsole(ref.get(), placed.pos, placed.angle);
         CopiedRefs::get().add(placed.item.localId, ref->GetFormID());
         logger::info("BuildSync: the other player built {} ({:08X} there), placed as {:08X}", forms::describe(placed.base), placed.item.localId, ref->GetFormID());
     }
@@ -166,7 +166,7 @@ namespace fo4vrmp
             logger::info("BuildSync: the other player moved {}, which isn't here", forms::describe(moved.item));
             return;
         }
-        moveRef(ref, moved.pos, moved.angle);
+        moveRefByConsole(ref, moved.pos, moved.angle);
         logger::info("BuildSync: the other player moved {} ({:08X} here)", forms::describe(moved.item), ref->GetFormID());
     }
 

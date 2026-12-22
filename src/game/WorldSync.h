@@ -36,6 +36,10 @@ namespace fo4vrmp
         void applyRemote(const net::RefUnlocked& unlocked);
         void applyRemote(const net::ItemDropped& dropped);
 
+        // The player took `formId`, an item lying in the world, by some other way than the game's events (such as by
+        // hand, with Heisenberg): sent as a pickup, unless it was sent already
+        void sharePickup(net::Session& session, RE::TESFormID formId, std::uint64_t nowMs) { sendPickup(session, formId, nowMs); }
+
         // Forget what was queued and known, as after a load or a new link
         void clear();
 

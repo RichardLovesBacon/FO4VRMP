@@ -25,13 +25,27 @@ Built on the [FO4 Common Framework](https://github.com/ArthurHub/FO4-CommonFrame
 - Characters kept where the host has them: one that drifts more than about 2 m in the joining player's game is moved
   back to the host's place
 - Shared world changes: items picked up, items taken from or put in containers, doors, harvested plants and picked locks
+- Made to work with [Heisenberg](https://www.nexusmods.com/fallout4/mods/99105): what you stash by hand is picked up in both
+  games, and what you put down or throw by hand ends up in the same place in both
 - A mirror test, and a `fakepeer` tool that plays a second player, for testing with one headset
 
 ## Requirements
 
-- [Fallout 4 VR](https://store.steampowered.com/app/611660/)
+- [Fallout 4 VR](https://store.steampowered.com/app/611660/) 1.2.72
 - [Fallout 4 VR Script Extender (F4SEVR)](https://f4se.silverlock.org/)
+- [VR Address Library for F4SEVR](https://www.nexusmods.com/fallout4/mods/64879)
 - Both players on the same version of this mod
+
+Recommended:
+
+- [Mods Config FO4 VR](https://www.nexusmods.com/games/fallout4/mods/110945): the mod's settings in the game's menu
+- [Buffout 4 NG](https://www.nexusmods.com/fallout4/mods/64880) (its VR file): a crash log if the game crashes
+
+Optional: [Heisenberg](https://www.nexusmods.com/fallout4/mods/99105), to pick things up with your hands. Both players
+should have it, or neither.
+
+`tools\install-mods.cmd` downloads and installs all of these (Heisenberg with `-WithHeisenberg`): see
+[the setup guide](docs/SETUP.md#2-set-up-the-game-once).
 
 ## Installation
 

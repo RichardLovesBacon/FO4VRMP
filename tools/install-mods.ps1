@@ -1,0 +1,522 @@
+<#
+.SYNOPSIS
+    Downloads and installs the mods FO4VR Multiplayer needs or recommends, into Fallout 4 VR.
+
+.DESCRIPTION
+    Installs, in order:
+      F4SEVR (script extender)           required     downloaded from f4se.silverlock.org
+      VR Address Library for F4SEVR      required     Nexus Mods 64879
+      Mods Config FO4 VR (settings menu) recommended  Nexus Mods 110945
+      Buffout 4 NG (crash logs)          recommended  Nexus Mods 64880
+      Heisenberg (hands physics)         optional     Nexus Mods 99105, with -WithHeisenberg
+
+    Nexus Mods only lets premium members download through its API. With a premium API key
+    (-NexusApiKey or the NEXUS_API_KEY environment variable) the script downloads everything itself.
+    Without one it opens each mod's Files page in your browser: click "Manual download" there, and the
+    script picks the file up from your Downloads folder when it finishes.
+
+    Every file it replaces is backed up first to "<game folder>\FO4VRMP-backup\<date and time>", and
+    every file it copies is listed in "<game folder>\FO4VRMP-mod-install.log".
+
+    Run it from the repo folder:
+        powershell -ExecutionPolicy Bypass -File tools\install-mods.ps1
+    or double-click tools\install-mods.cmd.
+
+.PARAMETER GamePath
+    The Fallout 4 VR folder (the one with Fallout4VR.exe). Found through Steam when left out.
+
+.PARAMETER Mo2ModsPath
+    Install the Nexus mods as Mod Organizer 2 mods: each goes to its own folder here (your MO2
+    "mods" folder), and you tick them in MO2 afterwards. F4SEVR always goes in the game folder.
+
+.PARAMETER NexusApiKey
+    Your Nexus Mods API key (nexusmods.com > your account > API keys). Only premium keys can download.
+
+.PARAMETER WithHeisenberg
+    Also install Heisenberg.
+
+.PARAMETER Skip
+    Names of mods to leave out: F4SEVR, AddressLibrary, ModsConfig, Buffout4, Heisenberg.
+
+.PARAMETER SelfTest
+    Runs the script's own checks on temporary folders, without downloading or touching the game. Used by CI.
+#>
+[CmdletBinding()]
+param(
+    [string]$GamePath,
+    [string]$Mo2ModsPath,
+    [string]$NexusApiKey = $env:NEXUS_API_KEY,
+    [switch]$WithHeisenberg,
+    [string[]]$Skip = @(),
+    [switch]$SelfTest
+)
+
+$ErrorActionPreference = 'Stop'
+# Windows PowerShell 5.1 downloads many times slower while it draws a progress bar
+$ProgressPreference = 'SilentlyContinue'
+Set-StrictMode -Version 2.0
+[Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
+
+$UserAgent = 'FO4VRMP-mod-installer/1.0'
+$SteamAppId = '611660'
+$GameVersion = '1.2.72'
+
+# Folders that only appear inside a game's Data folder: an archive holding one of these at its top is a Data folder
+$DataFolderNames = @('f4se', 'meshes', 'textures', 'scripts', 'materials', 'sound', 'music', 'interface', 'strings',
+    'mcm', 'vis', 'lodsettings', 'shadersfx', 'programs', 'video', 'tools', 'config')
+$PluginExtensions = @('.esp', '.esm', '.esl')
+$ArchiveExtensions = @('.zip', '.7z', '.rar')
+# files at an archive's top that are about the mod, not part of it
+$SkipAtTop = @('fomod', 'docs', 'documentation', 'readme', 'images', 'screenshots', 'source', 'src')
+$SkipFilePattern = '^(readme|changelog|license|credits).*|.*\.(txt|md|pdf|url|html?)$'
+
+function Get-Mods {
+    $mods = @(
+        [pscustomobject]@{ Key = 'F4SEVR'; Name = 'F4SEVR (script extender)'; Kind = 'Direct'
+            Url = 'https://f4se.silverlock.org/beta/f4sevr_0_6_21.7z'; NexusId = 0; FileHint = '' }
+        [pscustomobject]@{ Key = 'AddressLibrary'; Name = 'VR Address Library for F4SEVR'; Kind = 'Nexus'
+            Url = ''; NexusId = 64879; FileHint = 'VR' }
+        [pscustomobject]@{ Key = 'ModsConfig'; Name = 'Mods Config FO4 VR'; Kind = 'Nexus'
+            Url = ''; NexusId = 110945; FileHint = 'VR' }
+        [pscustomobject]@{ Key = 'Buffout4'; Name = 'Buffout 4 NG (crash logs)'; Kind = 'Nexus'
+            Url = ''; NexusId = 64880; FileHint = 'VR' }
+    )
+    if ($WithHeisenberg) {
+        $mods += [pscustomobject]@{ Key = 'Heisenberg'; Name = 'Heisenberg (hands physics)'; Kind = 'Nexus'
+            Url = ''; NexusId = 99105; FileHint = '' }
+    }
+    return $mods | Where-Object { $Skip -notcontains $_.Key }
+}
+
+function Write-Step([string]$text) { Write-Host ''; Write-Host "== $text" -ForegroundColor Cyan }
+function Write-Note([string]$text) { Write-Host "   $text" }
+function Write-Warn([string]$text) { Write-Host "   $text" -ForegroundColor Yellow }
+
+# ---------------------------------------------------------------------------------------------------------------
+# Finding things
+
+function Find-GamePath {
+    $steam = $null
+    foreach ($key in @('HKCU:\Software\Valve\Steam', 'HKLM:\SOFTWARE\WOW6432Node\Valve\Steam', 'HKLM:\SOFTWARE\Valve\Steam')) {
+        $item = Get-ItemProperty -Path $key -ErrorAction SilentlyContinue
+        if ($item) {
+            foreach ($name in @('SteamPath', 'InstallPath')) {
+                if ($item.PSObject.Properties[$name] -and $item.$name) { $steam = $item.$name; break }
+            }
+        }
+        if ($steam) { break }
+    }
+    if (-not $steam) { return $null }
+    $libraries = @($steam)
+    $vdf = Join-Path $steam 'steamapps\libraryfolders.vdf'
+    if (Test-Path $vdf) {
+        foreach ($m in [regex]::Matches((Get-Content $vdf -Raw), '"path"\s+"([^"]+)"')) {
+            $libraries += $m.Groups[1].Value -replace '\\\\', '\'
+        }
+    }
+    foreach ($library in $libraries) {
+        if (Test-Path (Join-Path $library "steamapps\appmanifest_$SteamAppId.acf")) {
+            $path = Join-Path $library 'steamapps\common\Fallout 4 VR'
+            if (Test-Path (Join-Path $path 'Fallout4VR.exe')) { return $path }
+        }
+    }
+    return $null
+}
+
+function Find-SevenZip {
+    $command = Get-Command 7z.exe -ErrorAction SilentlyContinue
+    if ($command) { return $command.Source }
+    foreach ($dir in @($env:ProgramFiles, ${env:ProgramFiles(x86)})) {
+        if ($dir -and (Test-Path (Join-Path $dir '7-Zip\7z.exe'))) { return (Join-Path $dir '7-Zip\7z.exe') }
+    }
+    return $null
+}
+
+function Get-SevenZip {
+    $sevenZip = Find-SevenZip
+    if ($sevenZip) { return $sevenZip }
+    Write-Warn 'F4SEVR comes as a .7z archive, which needs 7-Zip to unpack.'
+    if (Get-Command winget.exe -ErrorAction SilentlyContinue) {
+        $answer = Read-Host '   Install 7-Zip now with winget? (y/n)'
+        if ($answer -match '^y') {
+            & winget.exe install --id 7zip.7zip -e --accept-source-agreements --accept-package-agreements
+            $sevenZip = Find-SevenZip
+            if ($sevenZip) { return $sevenZip }
+        }
+    }
+    throw 'Install 7-Zip from https://www.7-zip.org/ and run this script again.'
+}
+
+# ---------------------------------------------------------------------------------------------------------------
+# Archives
+
+function Expand-ModArchive([string]$archive, [string]$destination) {
+    if (Test-Path $destination) { Remove-Item $destination -Recurse -Force }
+    New-Item -ItemType Directory -Path $destination | Out-Null
+    $extension = [IO.Path]::GetExtension($archive).ToLowerInvariant()
+    $sevenZip = Find-SevenZip
+    if ($extension -eq '.zip' -and -not $sevenZip) {
+        Expand-Archive -Path $archive -DestinationPath $destination -Force
+        return
+    }
+    if (-not $sevenZip) { $sevenZip = Get-SevenZip }
+    & $sevenZip x $archive "-o$destination" -y | Out-Null
+    if ($LASTEXITCODE -ne 0) { throw "7-Zip couldn't unpack $archive (exit code $LASTEXITCODE)" }
+}
+
+# Where in an unpacked archive the mod's files start, and what they are:
+#   Kind 'GameRoot': F4SEVR's layout, the game folder's files (with a Data folder beside them)
+#   Kind 'Fomod':    an installer with choices this script doesn't make
+#   Kind 'Data':     the contents of a Data folder
+function Get-ArchiveLayout([string]$root) {
+    $dir = $root
+    for ($i = 0; $i -lt 5; $i++) {
+        $entries = @(Get-ChildItem -LiteralPath $dir -Force)
+        $dirs = @($entries | Where-Object { $_.PSIsContainer })
+        $files = @($entries | Where-Object { -not $_.PSIsContainer })
+        if (@($entries | Where-Object { $_.Name -ieq 'fomod' -and $_.PSIsContainer }).Count -gt 0) {
+            return [pscustomobject]@{ Kind = 'Fomod'; Path = $dir }
+        }
+        if (@($files | Where-Object { $_.Name -imatch '^f4sevr_loader\.exe$' }).Count -gt 0) {
+            return [pscustomobject]@{ Kind = 'GameRoot'; Path = $dir }
+        }
+        $data = @($dirs | Where-Object { $_.Name -ieq 'Data' })
+        if ($data.Count -eq 1) { return [pscustomobject]@{ Kind = 'Data'; Path = $data[0].FullName } }
+        $looksLikeData = @($dirs | Where-Object { $DataFolderNames -contains $_.Name.ToLowerInvariant() }).Count -gt 0 -or
+            @($files | Where-Object { $PluginExtensions -contains $_.Extension.ToLowerInvariant() -or $_.Extension -ieq '.ba2' }).Count -gt 0
+        if ($looksLikeData) { return [pscustomobject]@{ Kind = 'Data'; Path = $dir } }
+        # a wrapper folder around the mod: look inside it
+        $inner = @($dirs | Where-Object { $SkipAtTop -notcontains $_.Name.ToLowerInvariant() })
+        if ($inner.Count -eq 1 -and @($files | Where-Object { $_.Name -notmatch $SkipFilePattern }).Count -eq 0) {
+            $dir = $inner[0].FullName
+            continue
+        }
+        break
+    }
+    return [pscustomobject]@{ Kind = 'Unknown'; Path = $dir }
+}
+
+# ---------------------------------------------------------------------------------------------------------------
+# Copying, with backups and a log
+
+$script:BackupDir = $null
+$script:InstallLog = $null
+
+function Copy-Tree([string]$from, [string]$to, [bool]$skipDocsAtTop) {
+    $copied = 0
+    $fromFull = (Resolve-Path -LiteralPath $from).Path.TrimEnd('\', '/')
+    foreach ($file in Get-ChildItem -LiteralPath $fromFull -Recurse -File -Force) {
+        $relative = $file.FullName.Substring($fromFull.Length).TrimStart('\', '/')
+        $top = ($relative -split '[\\/]')[0]
+        $atTop = $relative -eq $file.Name
+        if ($skipDocsAtTop -and (($atTop -and $file.Name -imatch $SkipFilePattern) -or (-not $atTop -and $SkipAtTop -contains $top.ToLowerInvariant()))) {
+            continue
+        }
+        $target = Join-Path $to $relative
+        $targetDir = Split-Path $target -Parent
+        if (-not (Test-Path -LiteralPath $targetDir)) { New-Item -ItemType Directory -Path $targetDir -Force | Out-Null }
+        if ((Test-Path -LiteralPath $target) -and $script:BackupDir) {
+            $backup = Join-Path $script:BackupDir $relative
+            $backupParent = Split-Path $backup -Parent
+            if (-not (Test-Path -LiteralPath $backupParent)) { New-Item -ItemType Directory -Path $backupParent -Force | Out-Null }
+            if (-not (Test-Path -LiteralPath $backup)) { Copy-Item -LiteralPath $target -Destination $backup -Force }
+        }
+        Copy-Item -LiteralPath $file.FullName -Destination $target -Force
+        if ($script:InstallLog) { Add-Content -LiteralPath $script:InstallLog -Value $target }
+        $copied++
+    }
+    return $copied
+}
+
+# Adds `names` to the game's plugins.txt (each as "*Name.esp", the enabled form), keeping what's there
+function Enable-Plugins([string]$pluginsTxt, [string[]]$names) {
+    $lines = @()
+    if (Test-Path -LiteralPath $pluginsTxt) {
+        $lines = @(Get-Content -LiteralPath $pluginsTxt)
+        if ($script:BackupDir) {
+            if (-not (Test-Path $script:BackupDir)) { New-Item -ItemType Directory -Path $script:BackupDir -Force | Out-Null }
+            $backup = Join-Path $script:BackupDir 'plugins.txt'
+            if (-not (Test-Path -LiteralPath $backup)) { Copy-Item -LiteralPath $pluginsTxt -Destination $backup }
+        }
+    } else {
+        New-Item -ItemType Directory -Path (Split-Path $pluginsTxt -Parent) -Force | Out-Null
+    }
+    $added = @()
+    foreach ($name in $names) {
+        $present = $false
+        for ($i = 0; $i -lt $lines.Count; $i++) {
+            if ($lines[$i].TrimStart('*').Trim() -ieq $name) {
+                $present = $true
+                if (-not $lines[$i].StartsWith('*')) { $lines[$i] = "*$name"; $added += $name }
+            }
+        }
+        if (-not $present) { $lines += "*$name"; $added += $name }
+    }
+    if ($added.Count -gt 0) { Set-Content -LiteralPath $pluginsTxt -Value $lines -Encoding ASCII }
+    return $added
+}
+
+# ---------------------------------------------------------------------------------------------------------------
+# Downloading
+
+function Save-Url([string]$url, [string]$file) {
+    Invoke-WebRequest -Uri $url -OutFile $file -UseBasicParsing -UserAgent $UserAgent
+}
+
+function Invoke-Nexus([string]$path) {
+    $headers = @{ apikey = $NexusApiKey; 'Application-Name' = 'FO4VRMP-mod-installer'; 'Application-Version' = '1.0' }
+    return Invoke-RestMethod -Uri "https://api.nexusmods.com/v1/$path" -Headers $headers -UserAgent $UserAgent
+}
+
+function Test-NexusPremium {
+    if (-not $NexusApiKey) { return $false }
+    try {
+        $user = Invoke-Nexus 'users/validate.json'
+        if ($user.is_premium) { Write-Note "Nexus Mods: signed in as $($user.name), premium: downloads are automatic."; return $true }
+        Write-Note "Nexus Mods: signed in as $($user.name), not premium: Nexus only lets premium members download through its API."
+    } catch {
+        Write-Warn "Nexus Mods didn't accept the API key ($($_.Exception.Message))."
+    }
+    return $false
+}
+
+function Select-NexusFile($mod) {
+    $files = @((Invoke-Nexus "games/fallout4/mods/$($mod.NexusId)/files.json").files | Where-Object { $_.category_name -eq 'MAIN' })
+    if ($files.Count -eq 0) { throw "Nexus Mods lists no main file for $($mod.Name)" }
+    if ($files.Count -gt 1 -and $mod.FileHint) {
+        $hinted = @($files | Where-Object { $_.name -match "\b$($mod.FileHint)\b" -or $_.file_name -match $mod.FileHint })
+        if ($hinted.Count -ge 1) { $files = $hinted }
+    }
+    if ($files.Count -eq 1) { return $files[0] }
+    Write-Note "$($mod.Name) has more than one main file:"
+    for ($i = 0; $i -lt $files.Count; $i++) { Write-Note "  [$($i + 1)] $($files[$i].name) $($files[$i].version) ($($files[$i].file_name))" }
+    while ($true) {
+        $pick = Read-Host '   Which one is for Fallout 4 VR? Number'
+        $n = 0
+        if ([int]::TryParse($pick, [ref]$n) -and $n -ge 1 -and $n -le $files.Count) { return $files[$n - 1] }
+    }
+}
+
+function Get-DownloadsFolder {
+    try {
+        $path = (New-Object -ComObject Shell.Application).NameSpace('shell:Downloads').Self.Path
+        if ($path -and (Test-Path $path)) { return $path }
+    } catch { }
+    return (Join-Path $env:USERPROFILE 'Downloads')
+}
+
+# Opens the mod's Files page and waits for an archive to finish downloading into the Downloads folder
+function Wait-ManualDownload($mod) {
+    $downloads = Get-DownloadsFolder
+    $since = Get-Date
+    $page = "https://www.nexusmods.com/fallout4/mods/$($mod.NexusId)?tab=files"
+    Write-Note "Opening $page"
+    if ($mod.FileHint) { Write-Note "Click 'Manual download' on the main file for Fallout 4 $($mod.FileHint)." }
+    else { Write-Note "Click 'Manual download' on the main file." }
+    Write-Note "Waiting for it in $downloads ... (or type the archive's full path and press Enter)"
+    Start-Process $page
+    while ($true) {
+        if ([Console]::KeyAvailable) {
+            $typed = (Read-Host '   Archive path').Trim('"', ' ')
+            if ($typed -and (Test-Path -LiteralPath $typed)) { return $typed }
+            Write-Warn "Not found: $typed"
+        }
+        $new = @(Get-ChildItem -LiteralPath $downloads -File -ErrorAction SilentlyContinue |
+            Where-Object { $ArchiveExtensions -contains $_.Extension.ToLowerInvariant() -and $_.LastWriteTime -gt $since } |
+            Sort-Object LastWriteTime -Descending)
+        if ($new.Count -gt 0) {
+            $file = $new[0]
+            # finished when its size stops changing (browsers write .crdownload/.part files until then)
+            $size = $file.Length
+            Start-Sleep -Seconds 2
+            $file.Refresh()
+            if ($file.Length -eq $size -and $size -gt 0) {
+                Write-Note "Got $($file.Name)"
+                return $file.FullName
+            }
+        }
+        Start-Sleep -Seconds 1
+    }
+}
+
+function Get-ModArchive($mod, [string]$workDir, [bool]$premium) {
+    if ($mod.Kind -eq 'Direct') {
+        $file = Join-Path $workDir ([IO.Path]::GetFileName($mod.Url))
+        Write-Note "Downloading $($mod.Url)"
+        Save-Url $mod.Url $file
+        return $file
+    }
+    if ($premium) {
+        $chosen = Select-NexusFile $mod
+        $links = @(Invoke-Nexus "games/fallout4/mods/$($mod.NexusId)/files/$($chosen.file_id)/download_link.json")
+        $file = Join-Path $workDir $chosen.file_name
+        Write-Note "Downloading $($chosen.name) $($chosen.version)"
+        Save-Url $links[0].URI $file
+        return $file
+    }
+    return Wait-ManualDownload $mod
+}
+
+# ---------------------------------------------------------------------------------------------------------------
+# Installing one mod
+
+function Install-Mod($mod, [string]$archive, [string]$workDir, [string]$game) {
+    $unpacked = Join-Path $workDir ($mod.Key + '-unpacked')
+    Expand-ModArchive $archive $unpacked
+    $layout = Get-ArchiveLayout $unpacked
+    $data = Join-Path $game 'Data'
+    switch ($layout.Kind) {
+        'GameRoot' {
+            $count = Copy-Tree $layout.Path $game $true
+            Write-Note "Copied $count files into the game folder."
+            return @()
+        }
+        'Fomod' {
+            Write-Warn "$($mod.Name) has an installer with choices, which this script doesn't make."
+            Write-Warn "Install it with Mod Organizer 2 or Vortex from: $archive"
+            return @()
+        }
+        'Unknown' {
+            Write-Warn "Couldn't tell how $($mod.Name)'s archive is laid out. Install it with your mod manager from: $archive"
+            return @()
+        }
+    }
+    if ($Mo2ModsPath -and $mod.Kind -eq 'Nexus') {
+        $target = Join-Path $Mo2ModsPath $mod.Name.Split('(')[0].Trim()
+        $count = Copy-Tree $layout.Path $target $true
+        Write-Note "Copied $count files to the MO2 mod folder $target. Tick it in MO2's left pane."
+        return @()
+    }
+    $count = Copy-Tree $layout.Path $data $true
+    Write-Note "Copied $count files into Data."
+    $plugins = @(Get-ChildItem -LiteralPath $layout.Path -File | Where-Object { $PluginExtensions -contains $_.Extension.ToLowerInvariant() } | ForEach-Object { $_.Name })
+    return $plugins
+}
+
+# ---------------------------------------------------------------------------------------------------------------
+# Self test: the layout, copying and plugins.txt rules, on temporary folders
+
+function Invoke-SelfTest {
+    $failures = 0
+    function Check([bool]$ok, [string]$what) {
+        if ($ok) { Write-Host "ok   $what" } else { Write-Host "FAIL $what" -ForegroundColor Red; $script:SelfTestFailures++ }
+    }
+    $script:SelfTestFailures = 0
+    $base = Join-Path ([IO.Path]::GetTempPath()) ('fo4vrmp-selftest-' + [guid]::NewGuid().ToString('N'))
+    New-Item -ItemType Directory -Path $base | Out-Null
+    try {
+        function MakeFile([string]$path) { New-Item -ItemType File -Path $path -Force | Out-Null; Set-Content -LiteralPath $path -Value 'x' }
+
+        $a = Join-Path $base 'f4sevr'
+        MakeFile "$a\f4sevr_0_6_21\f4sevr_loader.exe"; MakeFile "$a\f4sevr_0_6_21\f4sevr_1_2_72.dll"
+        MakeFile "$a\f4sevr_0_6_21\Data\Scripts\F4SE.pex"; MakeFile "$a\f4sevr_0_6_21\readme.txt"
+        $l = Get-ArchiveLayout $a
+        Check ($l.Kind -eq 'GameRoot' -and $l.Path -like '*f4sevr_0_6_21') 'F4SEVR archive is the game folder'
+
+        $b = Join-Path $base 'addrlib'
+        MakeFile "$b\F4SE\Plugins\version-1-2-72-0.csv"
+        $l = Get-ArchiveLayout $b
+        Check ($l.Kind -eq 'Data' -and $l.Path -eq $b) 'an archive with F4SE at its top is a Data folder'
+
+        $c = Join-Path $base 'wrapped'
+        MakeFile "$c\Some Mod v1\Data\F4SE\Plugins\Some.dll"; MakeFile "$c\Some Mod v1\readme.md"
+        $l = Get-ArchiveLayout $c
+        Check ($l.Kind -eq 'Data' -and $l.Path -like '*Some Mod v1\Data') 'a wrapper folder with Data inside'
+
+        $d = Join-Path $base 'esp'
+        MakeFile "$d\Mod\Mod.esp"; MakeFile "$d\Mod\Mod - Main.ba2"
+        $l = Get-ArchiveLayout $d
+        Check ($l.Kind -eq 'Data' -and $l.Path -like '*esp\Mod') 'a wrapper folder around a plugin'
+
+        $e = Join-Path $base 'fomod'
+        MakeFile "$e\fomod\ModuleConfig.xml"; MakeFile "$e\Option A\F4SE\Plugins\A.dll"
+        Check ((Get-ArchiveLayout $e).Kind -eq 'Fomod') 'an installer with choices is left to the mod manager'
+
+        $game = Join-Path $base 'game'
+        MakeFile "$game\Data\Scripts\F4SE.pex"
+        $script:BackupDir = Join-Path $game 'FO4VRMP-backup\test'
+        $script:InstallLog = Join-Path $game 'FO4VRMP-mod-install.log'
+        $count = Copy-Tree (Get-ArchiveLayout $a).Path $game $true
+        Check ($count -eq 3) "F4SEVR copies its 3 files, not its readme (copied $count)"
+        Check (Test-Path "$game\f4sevr_loader.exe") 'the loader lands in the game folder'
+        Check (Test-Path "$game\FO4VRMP-backup\test\Data\Scripts\F4SE.pex") 'a replaced file is backed up first'
+        Check (-not (Test-Path "$game\readme.txt")) 'readmes stay out of the game folder'
+        Check (@(Get-Content $script:InstallLog).Count -eq 3) 'each copied file is logged'
+
+        $txt = Join-Path $base 'Fallout4VR\plugins.txt'
+        New-Item -ItemType Directory -Path (Split-Path $txt) -Force | Out-Null
+        Set-Content -LiteralPath $txt -Value @('# comment', '*Other.esp', 'Mod.esp') -Encoding ASCII
+        $added = @(Enable-Plugins $txt @('Mod.esp', 'New.esp', 'Other.esp'))
+        $lines = @(Get-Content $txt)
+        Check ($lines -contains '*Mod.esp' -and $lines -notcontains 'Mod.esp') 'a disabled plugin is enabled'
+        Check ($lines -contains '*New.esp' -and $lines -contains '*Other.esp' -and $lines -contains '# comment') 'others are kept, a new one is added'
+        Check ($added.Count -eq 2) "only changed plugins are reported (got $($added.Count))"
+        Check (Test-Path (Join-Path $script:BackupDir 'plugins.txt')) 'plugins.txt is backed up first'
+    } finally {
+        Remove-Item $base -Recurse -Force -ErrorAction SilentlyContinue
+        $script:BackupDir = $null
+        $script:InstallLog = $null
+    }
+    if ($script:SelfTestFailures -gt 0) { Write-Host "$($script:SelfTestFailures) self-test checks failed"; exit 1 }
+    Write-Host 'All self-test checks passed'
+    exit 0
+}
+
+# ---------------------------------------------------------------------------------------------------------------
+
+if ($SelfTest) { Invoke-SelfTest }
+
+Write-Host 'FO4VR Multiplayer: mod installer' -ForegroundColor Green
+
+if (-not $GamePath) { $GamePath = Find-GamePath }
+if (-not $GamePath -or -not (Test-Path (Join-Path $GamePath 'Fallout4VR.exe'))) {
+    throw "Couldn't find Fallout 4 VR. Run again with -GamePath 'C:\path\to\Fallout 4 VR' (the folder with Fallout4VR.exe)."
+}
+Write-Note "Game folder: $GamePath"
+$exeVersion = (Get-Item (Join-Path $GamePath 'Fallout4VR.exe')).VersionInfo.FileVersion
+if ($exeVersion -and -not $exeVersion.StartsWith($GameVersion)) {
+    Write-Warn "Fallout4VR.exe is version $exeVersion; these mods are for $GameVersion."
+}
+if (Get-Process -Name Fallout4VR -ErrorAction SilentlyContinue) { throw 'Close Fallout 4 VR first.' }
+if ($Mo2ModsPath -and -not (Test-Path $Mo2ModsPath)) { throw "MO2 mods folder not found: $Mo2ModsPath" }
+
+$stamp = Get-Date -Format 'yyyyMMdd-HHmmss'
+$script:BackupDir = Join-Path $GamePath "FO4VRMP-backup\$stamp"
+$script:InstallLog = Join-Path $GamePath 'FO4VRMP-mod-install.log'
+Add-Content -LiteralPath $script:InstallLog -Value "# $stamp"
+$workDir = Join-Path ([IO.Path]::GetTempPath()) "fo4vrmp-mods-$stamp"
+New-Item -ItemType Directory -Path $workDir | Out-Null
+
+$mods = @(Get-Mods)
+$premium = $false
+if (@($mods | Where-Object { $_.Kind -eq 'Nexus' }).Count -gt 0) { $premium = Test-NexusPremium }
+
+$plugins = @()
+$done = @()
+$left = @()
+try {
+    foreach ($mod in $mods) {
+        Write-Step $mod.Name
+        try {
+            $archive = Get-ModArchive $mod $workDir $premium
+            $plugins += @(Install-Mod $mod $archive $workDir $GamePath)
+            $done += $mod.Name
+        } catch {
+            Write-Warn "Not installed: $($_.Exception.Message)"
+            $left += $mod.Name
+        }
+    }
+    if ($plugins.Count -gt 0) {
+        $txt = Join-Path $env:LOCALAPPDATA 'Fallout4VR\plugins.txt'
+        $added = @(Enable-Plugins $txt $plugins)
+        if ($added.Count -gt 0) { Write-Note "Turned on in plugins.txt: $($added -join ', ')" }
+    }
+} finally {
+    Remove-Item $workDir -Recurse -Force -ErrorAction SilentlyContinue
+}
+
+Write-Step 'Done'
+if ($done.Count -gt 0) { Write-Note "Installed: $($done -join ', ')" }
+if ($left.Count -gt 0) { Write-Warn "Still to install by hand: $($left -join ', ')" }
+if (Test-Path $script:BackupDir) { Write-Note "Files it replaced are in $($script:BackupDir)" }
+Write-Note 'Start the game with f4sevr_loader.exe in the game folder (or through your mod manager).'

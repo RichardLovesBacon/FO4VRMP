@@ -23,12 +23,33 @@ what you should see. If you see something else, stop there and send the log
 
 ## 2. Set up the game (once)
 
+**The quick way:** after step 3 below has the code on your PC, close the game and run `tools\install-mods.cmd` (double-click
+it, or from PowerShell in the repo folder). It finds the game through Steam and installs items 2 to 4 below plus
+Buffout 4 NG, which writes a crash log if the game crashes. Add `-WithHeisenberg` to install Heisenberg too:
+
+```powershell
+tools\install-mods.cmd -WithHeisenberg
+```
+
+- Nexus Mods only lets premium members download through its API. With a premium API key (on nexusmods.com: your
+  account, then API keys), pass `-NexusApiKey <key>` and it downloads everything itself. Without one it opens each
+  mod's Files page in your browser: click "Manual download" on the main file and it picks the file up from your
+  Downloads folder when the download finishes.
+- With Mod Organizer 2, add `-Mo2ModsPath "<your MO2 folder>\mods"`: the Nexus mods go there, and you tick them in MO2.
+- It backs up any file it replaces to `FO4VRMP-backup` in the game folder and lists what it copied in
+  `FO4VRMP-mod-install.log`. A mod with an installer that asks questions is left for your mod manager; it says which.
+- `-Skip Buffout4` (or `F4SEVR`, `AddressLibrary`, `ModsConfig`) leaves one out, if you already have it.
+
+By hand:
+
 1. **Fallout 4 VR** from Steam, version 1.2.72 (the current one).
 2. **F4SEVR**, the script extender: <https://f4se.silverlock.org/>. Copy its files into the game folder (where
    `Fallout4VR.exe` is) and start the game with `f4sevr_loader.exe` from now on. If F4SEVR doesn't load, no plugin will.
 3. **VR Address Library for F4SEVR**, from Nexus Mods (search for its name). Install it with your mod manager, or copy
    its `Data` folder into the game folder.
 4. Optional: **Mods Config FO4 VR**, which puts this mod's settings on a page in the game's menu.
+5. Optional: **Buffout 4 NG** (Nexus Mods 64880, its VR file), which writes a crash log to send me if the game crashes.
+6. Optional: **Heisenberg** (Nexus Mods 99105), for picking things up with your hands: see step 6d.
 
 ## 3. Get the code and build it
 
@@ -194,6 +215,21 @@ characters at all: theirs follow the host's, with their own AI off.
 
 What is said isn't shared: neither the voices nor the choices. The log has `TalkSync:` lines, one at game start
 saying what it found in the Address Library.
+
+### Step 6d: Heisenberg (hands)
+
+Only if you both have Heisenberg. At game start the log says "HeisenbergSync: Heisenberg found (build ...)". If it says
+Heisenberg isn't installed or gave no API, objects moved by hand aren't shared, but the rest works as before.
+
+1. Pick an item up off a table with your hand and put it on your body to stash it: it should go from the other
+   player's game too (the log says "WorldSync: picked up").
+2. Pick something up, put it down somewhere else (or throw it) and let go: about a second after it stops, it should
+   jump to the same place in the other game ("HeisenbergSync: put down ... by hand").
+3. Try both of you at once, and check nothing grabs the other player's character oddly.
+
+What's held in a hand isn't shown to the other player while it's held; only where it ends up is shared. If the game
+crashes at start with Heisenberg and not without it, send the crash log (Buffout 4 writes it to
+`Documents\My Games\Fallout4VR\F4SE\`).
 
 ### Step 7: shared building
 

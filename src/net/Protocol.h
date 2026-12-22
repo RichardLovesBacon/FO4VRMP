@@ -17,7 +17,7 @@
 namespace fo4vrmp::net
 {
     inline constexpr std::uint32_t PROTOCOL_MAGIC = 0x504D5646; // "FVMP" read as little-endian
-    inline constexpr std::uint8_t PROTOCOL_VERSION = 8;
+    inline constexpr std::uint8_t PROTOCOL_VERSION = 9;
     inline constexpr std::size_t MAX_NAME_LENGTH = 32;
     inline constexpr std::size_t MAX_PLUGIN_LENGTH = 255;
     inline constexpr std::size_t MAX_ACTOR_STATES = 32; // per packet: about 1.3 KB, under one UDP datagram
@@ -45,6 +45,7 @@ namespace fo4vrmp::net
         ItemDropped = 18, // reliable: the sender's player dropped an item on the ground
         WorldClock = 19, // reliable, from the host every few seconds: its time of day and weather
         PlayerTalking = 20, // reliable, on a change: who the sender's player is in a conversation with
+        RefMoved = 21, // reliable: the sender's player put down or threw a world object by hand, and it came to rest
     };
 
     struct Hello
@@ -283,8 +284,19 @@ namespace fo4vrmp::net
         friend bool operator==(const PlayerTalking&, const PlayerTalking&) = default;
     };
 
+    // The sender's player moved world object `ref` by hand (picked up and put down, or thrown): it came to rest at `pos`,
+    // turned by `angle`
+    struct RefMoved
+    {
+        FormRef ref;
+        Vec3 pos;
+        Vec3 angle;
+
+        friend bool operator==(const RefMoved&, const RefMoved&) = default;
+    };
+
     using Packet = std::variant<Hello, PoseFrame, Bye, ActorDamage, ActorKilled, RefPickedUp, ContainerItems, RefActivated, RefUnlocked, ActorStates, ActorSpawned, PlayerDamage,
-        BuildPlaced, BuildMoved, BuildRemoved, PlayerGear, PlayerFired, ItemDropped, WorldClock, PlayerTalking>;
+        BuildPlaced, BuildMoved, BuildRemoved, PlayerGear, PlayerFired, ItemDropped, WorldClock, PlayerTalking, RefMoved>;
 
     std::vector<std::uint8_t> encode(const Packet& packet);
 

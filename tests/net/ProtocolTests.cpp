@@ -238,9 +238,16 @@ TEST_CASE("Protocol: damaged world packets are dropped")
     REQUIRE_FALSE(decodeBytes(encode(ContainerItems{ ref, { "", 1 }, 2 })));
 }
 
-TEST_CASE("Protocol: version 8 adds conversations to version 7")
+TEST_CASE("Protocol: version 9 adds objects moved by hand to version 8")
 {
-    REQUIRE(PROTOCOL_VERSION == 8);
+    REQUIRE(PROTOCOL_VERSION == 9);
+}
+
+TEST_CASE("Protocol: an object moved by hand survives encode and decode exactly")
+{
+    const RefMoved moved{ { "Fallout4.esm", 0x0001F2A3 }, { 10.0f, -20.0f, 30.5f }, { 0.0f, 0.5f, 1.5f } };
+    REQUIRE(std::get<RefMoved>(*decodeBytes(encode(moved))) == moved);
+    REQUIRE_FALSE(decodeBytes(encode(RefMoved{ { "Fallout4.esm", 0x1 }, { std::numeric_limits<float>::quiet_NaN(), 0.0f, 0.0f }, {} })));
 }
 
 namespace
