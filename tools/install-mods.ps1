@@ -146,7 +146,8 @@ function Get-SevenZip {
     if (Get-Command winget.exe -ErrorAction SilentlyContinue) {
         $answer = Read-Host '   Install 7-Zip now with winget? (y/n)'
         if ($answer -match '^y') {
-            & winget.exe install --id 7zip.7zip -e --accept-source-agreements --accept-package-agreements
+            # shown, not returned: the function's output is the path to 7z.exe
+            & winget.exe install --id 7zip.7zip -e --accept-source-agreements --accept-package-agreements | Out-Host
             $sevenZip = Find-SevenZip
             if ($sevenZip) { return $sevenZip }
         }
