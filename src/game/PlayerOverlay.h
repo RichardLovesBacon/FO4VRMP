@@ -18,12 +18,12 @@ namespace fo4vrmp
             std::uint8_t b = 150;
         };
 
-        Rgb flash{ 255, 190, 80 };  // the muzzle flash's light
-        Rgb bolt{ 255, 230, 150 };  // the projectile's own light; a bullet with none is a faint tracer
-        bool glows = false;         // the projectile has a light of its own (a laser, plasma): drawn brighter, wider
-        float speed = 0.0f;         // game units a second; fast ones (bullets, lasers) are drawn as a streak at once
-        float range = 4000.0f;      // how far it is drawn
-        int pellets = 1;            // a shotgun's: each its own streak, spread a little
+        Rgb flash{ 255, 190, 80 }; // the muzzle flash's light
+        Rgb bolt{ 255, 230, 150 }; // the projectile's own light; a bullet with none is a faint tracer
+        bool glows = false; // the projectile has a light of its own (a laser, plasma): drawn brighter, wider
+        float speed = 0.0f; // game units a second; fast ones (bullets, lasers) are drawn as a streak at once
+        float range = 4000.0f; // how far it is drawn
+        int pellets = 1; // a shotgun's: each its own streak, spread a little
         std::uint64_t flashMs = 60;
     };
 
@@ -69,7 +69,7 @@ namespace fo4vrmp
             std::uint64_t startMs = 0;
             ShotLook look;
             std::uint64_t lastsMs = 0; // from startMs, till the last of it is gone
-            std::uint32_t seed = 0;    // the pellets' spread
+            std::uint32_t seed = 0; // the pellets' spread
         };
 
         std::vector<Shot> _shots;

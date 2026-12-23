@@ -264,10 +264,7 @@ namespace fo4vrmp
         if (nowMs >= _nextSummaryMs) {
             _nextSummaryMs = nowMs + 30000;
             if (_shotsHeard || _shotsSent) {
-                logger::info("GearSync: {} of your shots sent and {} of the other player's heard in the last 30 s, {} far echoes played",
-                    _shotsSent,
-                    _shotsHeard,
-                    _tailsPlayed);
+                logger::info("GearSync: {} of your shots sent and {} of the other player's heard in the last 30 s, {} far echoes played", _shotsSent, _shotsHeard, _tailsPlayed);
             }
             _shotsHeard = 0;
             _shotsSent = 0;

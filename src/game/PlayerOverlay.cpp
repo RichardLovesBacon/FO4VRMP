@@ -111,7 +111,14 @@ namespace fo4vrmp
             const float fade = 1.0f - static_cast<float>(age) / static_cast<float>(STREAK_MS);
             const net::Vec3 end = from + scaled(dir, look.range);
             const float alpha = look.glows ? 240.0f : 140.0f;
-            frame.addQuad(at(from - w), at(from + w), at(end + w), at(end - w), rgba(look.bolt, alpha * fade), rgba(look.bolt, alpha * fade), rgba(look.bolt, 0), rgba(look.bolt, 0));
+            frame.addQuad(at(from - w),
+                at(from + w),
+                at(end + w),
+                at(end - w),
+                rgba(look.bolt, alpha * fade),
+                rgba(look.bolt, alpha * fade),
+                rgba(look.bolt, 0),
+                rgba(look.bolt, 0));
             frame.addLine(at(from), at(end), rgba(look.bolt, (look.glows ? 200.0f : 100.0f) * fade));
         }
 
