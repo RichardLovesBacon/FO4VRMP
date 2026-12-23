@@ -11,6 +11,7 @@
       Heisenberg (hands physics)         optional     Nexus Mods 99105, with -WithHeisenberg
       FRIK (full body), which Heisenberg needs        GitHub releases of rollingrock/Fallout-4-VR-Body, with -WithHeisenberg
       SteamFrameControls (Steam Frame controllers)    optional     GitHub releases of Georg-S/Fallout4VRSteamFrameControls, with -WithSteamFrame
+      fholger's Index controller fix (openvr_api.dll) optional     GitHub releases of fholger/f4ovr_improvements, with -WithIndexFix
 
     With -WithSteamFrame it also puts that mod's SteamVR binding in Documents\steamvr\input\imports, where SteamVR's
     binding screen finds it: you still pick it there once (the script says how). At the end it says how to set up
@@ -51,6 +52,11 @@
     Also install SteamFrameControls, for Steam Frame controllers, and its SteamVR binding. Harmless with other
     controllers: SteamVR keeps a binding for each kind of controller.
 
+.PARAMETER WithIndexFix
+    Also install fholger's openvr_api.dll, which makes the game take Index controllers for Oculus Touch ones (their
+    sticks as sticks), for bindings such as FRIK's. It replaces the game's openvr_api.dll, backed up first. Its
+    sharpening filter is turned off: it would wrap the SteamVR compositor this mod's overlay draws through.
+
 .PARAMETER WithCreationClub
     Also copy Creation Club packs from your flat Fallout 4 (see -CreationClub). Experimental: some next-gen packs may
     not work in VR. Try one at a time, on a spare save.
@@ -63,7 +69,7 @@
     The flat Fallout 4 folder (the one with Fallout4.exe). Found through Steam when left out.
 
 .PARAMETER Skip
-    Names of mods to leave out: F4SEVR, AddressLibrary, ModsConfig, Buffout4, FRIK, Heisenberg, SteamFrame.
+    Names of mods to leave out: F4SEVR, AddressLibrary, ModsConfig, Buffout4, FRIK, Heisenberg, SteamFrame, IndexFix.
 
 .PARAMETER SelfTest
     Runs the script's own checks on temporary folders, without downloading or touching the game. Used by CI.
@@ -75,6 +81,7 @@ param(
     [string]$NexusApiKey = $env:NEXUS_API_KEY,
     [switch]$WithHeisenberg,
     [switch]$WithSteamFrame,
+    [switch]$WithIndexFix,
     [switch]$WithCreationClub,
     [string[]]$CreationClub = @(),
     [string]$FlatGamePath,
@@ -135,6 +142,11 @@ function Get-Mods {
         # an F4SEVR plugin plus a SteamVR binding for the Frame's controllers; the binding is installed after it
         $mods += [pscustomobject]@{ Key = 'SteamFrame'; Name = 'SteamFrameControls (Steam Frame controllers)'; Kind = 'GitHub'
             Url = 'Georg-S/Fallout4VRSteamFrameControls'; NexusId = 0; FileHint = '^SteamFrameControls.*\.zip$' }
+    }
+    if ($WithIndexFix) {
+        # its newest release: the controller fix and a sharpening filter, set by fo4_openvr.cfg beside the dll
+        $mods += [pscustomobject]@{ Key = 'IndexFix'; Name = "fholger's Index controller fix"; Kind = 'GitHub'
+            Url = 'fholger/f4ovr_improvements'; NexusId = 0; FileHint = '^fo4vr_contrast_adaptive_sharpening.*\.7z$' }
     }
     return $mods | Where-Object { $Skip -notcontains $_.Key }
 }
@@ -469,6 +481,11 @@ function Get-ModArchive($mod, [string]$workDir, [bool]$premium) {
 function Install-Mod($mod, [string]$archive, [string]$workDir, [string]$game) {
     $unpacked = Join-Path $workDir ($mod.Key + '-unpacked')
     Expand-ModArchive $archive $unpacked
+    if ($mod.Key -eq 'IndexFix') {
+        # game folder files, which a mod manager doesn't place
+        Install-IndexFix $unpacked $game
+        return @()
+    }
     $layout = Get-ArchiveLayout $unpacked
     $data = Join-Path $game 'Data'
     switch ($layout.Kind) {
@@ -532,15 +549,44 @@ function Get-SteamFrameBinding($mod, [string]$workDir) {
     return $file
 }
 
-function Write-ControllerHelp([bool]$frameBinding) {
+function Write-ControllerHelp([bool]$frameBinding, [bool]$indexFix) {
     Write-Step "Controllers (each PC sets its own; they don't have to match)"
     Write-Note "Turn the controllers on before starting the game, and don't swap them while it runs: the game can crash."
-    Write-Note 'Valve Index: in the game, open the SteamVR dashboard, Settings, Controllers, Manage Controller Bindings,'
-    Write-Note '  Fallout 4 VR, and choose a binding that makes the Index act as Oculus Touch controllers. Save.'
+    if ($indexFix) {
+        Write-Note "Valve Index: with fholger's fix the game takes the Index for Oculus Touch controllers. In the game, open"
+        Write-Note '  the SteamVR dashboard, Settings, Controllers, Manage Controller Bindings, Fallout 4 VR, and keep or pick'
+        Write-Note "  your binding (FRIK's, say). Save. To turn the fix off: enable_oculus_emulation_fix false in fo4_openvr.cfg."
+    } else {
+        Write-Note 'Valve Index: in the game, open the SteamVR dashboard, Settings, Controllers, Manage Controller Bindings,'
+        Write-Note '  Fallout 4 VR, and choose a binding that makes the Index act as Oculus Touch controllers. Save.'
+    }
     if ($frameBinding) {
         Write-Note 'Steam Frame: in the same place, with the Frame controllers on, choose Custom, then'
         Write-Note "  'Fallout 4 VR - Steam Frame Controls' (it's in the list now), and Save."
     }
+}
+
+# ---------------------------------------------------------------------------------------------------------------
+# fholger's Index controller fix
+
+# fo4_openvr.cfg (JSON with comments): the controller fix on, the sharpening off. Returns the text.
+function Set-IndexFixConfig([string]$text) {
+    $text = [regex]::Replace($text, '("enable_oculus_emulation_fix"\s*:\s*)(true|false)', '${1}true')
+    $text = [regex]::Replace($text, '("sharpen"\s*:\s*\{[^}]*?"enabled"\s*:\s*)(true|false)', '${1}false')
+    return $text
+}
+
+# Its archive holds openvr_api.dll and fo4_openvr.cfg, for the game folder (beside Fallout4VR.exe)
+function Install-IndexFix([string]$unpacked, [string]$game) {
+    $dll = @(Get-ChildItem -LiteralPath $unpacked -Recurse -File -Filter 'openvr_api.dll') | Select-Object -First 1
+    $cfg = @(Get-ChildItem -LiteralPath $unpacked -Recurse -File -Filter 'fo4_openvr.cfg') | Select-Object -First 1
+    if (-not $dll -or -not $cfg) { throw "the archive has no openvr_api.dll and fo4_openvr.cfg" }
+    $text = Set-IndexFixConfig (Get-Content -LiteralPath $cfg.FullName -Raw)
+    if ($text -notmatch '"enable_oculus_emulation_fix"\s*:\s*true') { throw "couldn't turn the controller fix on in fo4_openvr.cfg" }
+    Set-Content -LiteralPath $cfg.FullName -Value $text -NoNewline -Encoding ASCII
+    $count = Copy-Tree $dll.Directory.FullName $game $true
+    Write-Note "Copied $count files into the game folder (the game's own openvr_api.dll is in the backup folder)."
+    Write-Note 'The fix is on and the sharpening off, in fo4_openvr.cfg in the game folder.'
 }
 
 # ---------------------------------------------------------------------------------------------------------------
@@ -749,6 +795,29 @@ function Invoke-SelfTest {
         $placed = Install-SteamVRBinding $binding $imports
         Check ((Get-Content $placed) -eq 'new' -and (Get-Content (Join-Path $script:BackupDir 'steamvr-imports\steam.app.611660_frame_controller.json')) -eq 'old') 'a binding it replaces is backed up first'
 
+        $cfgText = @'
+{
+  // enable Oculus controller emulation fix
+  "enable_oculus_emulation_fix": false,
+
+  "sharpen": {
+    // enable AMD's contrast adaptive sharpening
+    "enabled": true,
+    "sharpness": 0.7,
+    "alternate": false
+  }
+}
+'@
+        $set = Set-IndexFixConfig $cfgText
+        Check ($set -match '"enable_oculus_emulation_fix": true' -and $set -match '"enabled": false' -and $set -match '"alternate": false' -and $set -match '// enable AMD') 'the Index fix is turned on and the sharpening off, the rest kept'
+        Check ((Set-IndexFixConfig $set) -ceq $set) 'a config already set stays the same'
+        $fix = Join-Path $base 'indexfix'
+        MakeFile "$fix\openvr_api.dll"; Set-Content -LiteralPath "$fix\fo4_openvr.cfg" -Value $cfgText
+        MakeFile "$game\openvr_api.dll"; Set-Content -LiteralPath "$game\openvr_api.dll" -Value 'original'
+        Install-IndexFix $fix $game
+        Check ((Get-Content "$game\openvr_api.dll") -eq 'x' -and (Get-Content "$game\FO4VRMP-backup\test\openvr_api.dll") -eq 'original') "the fix's openvr_api.dll replaces the game's, which is backed up first"
+        Check ((Get-Content "$game\fo4_openvr.cfg" -Raw) -match '"enable_oculus_emulation_fix": true') 'its config lands in the game folder with the fix on'
+
         $flatData = Join-Path $base 'flat\Data'
         New-Item -ItemType Directory -Path $flatData -Force | Out-Null
         $tes4 = [byte[]](0x54, 0x45, 0x53, 0x34, 0, 0, 0, 0, 0x01, 0x02, 0, 0, 9, 9)
@@ -868,4 +937,4 @@ if ($done.Count -gt 0) { Write-Note "Installed: $($done -join ', ')" }
 if ($left.Count -gt 0) { Write-Warn "Still to install by hand: $($left -join ', ')" }
 if (Test-Path $script:BackupDir) { Write-Note "Files it replaced are in $($script:BackupDir)" }
 Write-Note 'Start the game with f4sevr_loader.exe in the game folder (or through your mod manager).'
-Write-ControllerHelp $frameBinding
+Write-ControllerHelp $frameBinding ($doneKeys -contains 'IndexFix')

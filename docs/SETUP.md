@@ -33,6 +33,7 @@ options add more:
 | Option | What it adds | Who |
 | --- | --- | --- |
 | `-WithHeisenberg` | Heisenberg (picking things up with your hands) and FRIK (full body), which it needs | everyone, or no one: see step 6d |
+| `-WithIndexFix` | fholger's `openvr_api.dll`, which makes the game take Index controllers for Oculus Touch ones, for a binding such as FRIK's | whoever plays with Index controllers |
 | `-WithSteamFrame` | SteamFrameControls, which maps the Steam Frame controllers' extra buttons, and its SteamVR binding | whoever plays with Steam Frame controllers, even only sometimes |
 | `-WithCreationClub -CreationClub <packs>` | Creation Club packs copied from your own flat Fallout 4 (below) | everyone the same packs, or no one |
 
@@ -40,7 +41,7 @@ For example:
 
 ```powershell
 # a player with Index controllers
-tools\install-mods.cmd -WithHeisenberg
+tools\install-mods.cmd -WithHeisenberg -WithIndexFix
 # a player with Steam Frame controllers, sometimes or always
 tools\install-mods.cmd -WithHeisenberg -WithSteamFrame
 ```
@@ -67,8 +68,14 @@ and don't swap them while it runs: the game can crash. The settings below are al
 **Settings, Controllers, Manage Controller Bindings, Fallout 4 VR**. SteamVR keeps one binding for each kind of
 controller, so a PC used with both Index and Steam Frame controllers sets each up once, and SteamVR picks the right one.
 
-- **Valve Index:** no mod. Choose a binding that makes the Index act as Oculus Touch controllers, and Save. The game
-  otherwise treats the Index as old Vive wands.
+- **Valve Index:** with `-WithIndexFix`, the game takes the Index for Oculus Touch controllers, so the sticks work as
+  sticks. Keep or pick your binding there (FRIK's, say), and Save. It replaces the game's `openvr_api.dll` (the
+  original is in `FO4VRMP-backup`) and sets `fo4_openvr.cfg` beside it: the fix on, and its sharpening filter off, as
+  that would wrap the SteamVR compositor our name tags and shots are drawn through. Its author says newer SteamVR may
+  not need the fix: without it, choose a binding that makes the Index act as Oculus Touch controllers instead.
+- **Index and Steam Frame on one PC:** the fix makes every controller report as Oculus, the Frame's too. The Frame's
+  binding acts as Touch controllers anyway, so it should be fine, but it hasn't been tried: if the Frame's buttons
+  misbehave, set `"enable_oculus_emulation_fix": false` in `fo4_openvr.cfg` in the game folder while you use it.
 - **Steam Frame:** after `-WithSteamFrame`, with the Frame controllers on, choose **Custom**, then **Fallout 4 VR - Steam
   Frame Controls**, and Save. SteamFrameControls' own settings are in `Data\F4SE\Plugins\SteamFrameControls.ini`.
   It is new and hasn't been tried with this mod yet: if buttons do odd things, tell me, and try without it
