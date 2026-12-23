@@ -16,6 +16,11 @@
     binding screen finds it: you still pick it there once (the script says how). At the end it says how to set up
     Index controllers, which need only a change in SteamVR.
 
+    With -WithCreationClub it copies Creation Club content (the packs flat Fallout 4 has, the next-gen update's free
+    ones among them) from your own flat Fallout 4 into Fallout 4 VR, as Fallout 4 VR can load it: the .esl renamed
+    .esm, and the archives' next-gen header version set back to the old one. Your flat game isn't changed. Name the
+    packs with -CreationClub; without names it lists the ones your flat game has. Every player needs the same packs.
+
     F4SEVR and Buffout 4 come straight from their authors' own downloads. The rest are only on Nexus Mods,
     which only lets premium members download through its API. With a premium API key
     (-NexusApiKey or the NEXUS_API_KEY environment variable) the script downloads everything itself.
@@ -46,6 +51,17 @@
     Also install SteamFrameControls, for Steam Frame controllers, and its SteamVR binding. Harmless with other
     controllers: SteamVR keeps a binding for each kind of controller.
 
+.PARAMETER WithCreationClub
+    Also copy Creation Club packs from your flat Fallout 4 (see -CreationClub). Experimental: some next-gen packs may
+    not work in VR. Try one at a time, on a spare save.
+
+.PARAMETER CreationClub
+    The packs to copy, by plugin name without extension (ccOTMFO4001-Remnants for Enclave Remnants), or 'all'. Left
+    out: the packs found are listed, and nothing is copied.
+
+.PARAMETER FlatGamePath
+    The flat Fallout 4 folder (the one with Fallout4.exe). Found through Steam when left out.
+
 .PARAMETER Skip
     Names of mods to leave out: F4SEVR, AddressLibrary, ModsConfig, Buffout4, FRIK, Heisenberg, SteamFrame.
 
@@ -59,6 +75,9 @@ param(
     [string]$NexusApiKey = $env:NEXUS_API_KEY,
     [switch]$WithHeisenberg,
     [switch]$WithSteamFrame,
+    [switch]$WithCreationClub,
+    [string[]]$CreationClub = @(),
+    [string]$FlatGamePath,
     [string[]]$Skip = @(),
     [switch]$SelfTest
 )
@@ -74,9 +93,13 @@ function Split-List([string[]]$values) {
     return @($values | ForEach-Object { $_ -split ',' } | ForEach-Object { $_.Trim() } | Where-Object { $_ })
 }
 $Skip = Split-List $Skip
+$CreationClub = Split-List $CreationClub
 
 $UserAgent = 'FO4VRMP-mod-installer/1.0'
 $SteamAppId = '611660'
+$FlatSteamAppId = '377160'
+# packs reported to crash Fallout 4 VR: copied only when named, with a warning
+$CreationClubKnownBad = @{ 'ccBGSFO4046-TesCan' = 'the Tesla Cannon is reported to crash Fallout 4 VR when it spawns' }
 $GameVersion = '1.2.72'
 
 # Folders that only appear inside a game's Data folder: an archive holding one of these at its top is a Data folder
@@ -126,7 +149,7 @@ function Write-Warn([string]$text) { Write-Host "   $text" -ForegroundColor Yell
 # ---------------------------------------------------------------------------------------------------------------
 # Finding things
 
-function Find-GamePath {
+function Find-GamePath([string]$appId = $SteamAppId, [string]$folder = 'Fallout 4 VR', [string]$exe = 'Fallout4VR.exe') {
     $steam = $null
     foreach ($key in @('HKCU:\Software\Valve\Steam', 'HKLM:\SOFTWARE\WOW6432Node\Valve\Steam', 'HKLM:\SOFTWARE\Valve\Steam')) {
         $item = Get-ItemProperty -Path $key -ErrorAction SilentlyContinue
@@ -146,9 +169,9 @@ function Find-GamePath {
         }
     }
     foreach ($library in $libraries) {
-        if (Test-Path (Join-Path $library "steamapps\appmanifest_$SteamAppId.acf")) {
-            $path = Join-Path $library 'steamapps\common\Fallout 4 VR'
-            if (Test-Path (Join-Path $path 'Fallout4VR.exe')) { return $path }
+        if (Test-Path (Join-Path $library "steamapps\appmanifest_$appId.acf")) {
+            $path = Join-Path $library "steamapps\common\$folder"
+            if (Test-Path (Join-Path $path $exe)) { return $path }
         }
     }
     return $null
@@ -521,6 +544,116 @@ function Write-ControllerHelp([bool]$frameBinding) {
 }
 
 # ---------------------------------------------------------------------------------------------------------------
+# Creation Club content from flat Fallout 4
+
+# The Creation Club packs in a flat Data folder: each pack's plugin and its archives ("<name> - Main.ba2" and so on)
+function Get-CreationClubPacks([string]$flatData) {
+    $packs = @()
+    foreach ($plugin in @(Get-ChildItem -LiteralPath $flatData -File | Where-Object { $_.Name -imatch '^cc.+\.(esl|esm|esp)$' } | Sort-Object Name)) {
+        $name = [IO.Path]::GetFileNameWithoutExtension($plugin.Name)
+        $archives = @(Get-ChildItem -LiteralPath $flatData -File | Where-Object { $_.Name -like "$name - *.ba2" })
+        $bytes = ($archives | Measure-Object Length -Sum).Sum
+        $packs += [pscustomobject]@{ Name = $name; Plugin = $plugin.FullName; Archives = @($archives | ForEach-Object { $_.FullName }); Bytes = [int64]$bytes }
+    }
+    return $packs
+}
+
+# Fallout 4 VR loads no .esl: the plugin becomes a master (.esm), its header flagged master (0x1) and not light (0x200)
+function Convert-PluginToMaster([string]$file) {
+    $bytes = [IO.File]::ReadAllBytes($file)
+    if ($bytes.Length -lt 12 -or [Text.Encoding]::ASCII.GetString($bytes, 0, 4) -ne 'TES4') { throw "$file isn't a Fallout 4 plugin" }
+    $flags = [BitConverter]::ToUInt32($bytes, 8)
+    $flags = ($flags -bor 0x1) -band (-bnot [uint32]0x200)
+    [BitConverter]::GetBytes([uint32]$flags).CopyTo($bytes, 8)
+    [IO.File]::WriteAllBytes($file, $bytes)
+}
+
+# The next-gen update wrote archives as version 7 or 8, the same layout as version 1, which Fallout 4 VR reads.
+# Returns the version it had.
+function Set-ArchiveVersion1([string]$file) {
+    $stream = [IO.File]::Open($file, 'Open', 'ReadWrite')
+    try {
+        $header = New-Object byte[] 8
+        if ($stream.Read($header, 0, 8) -ne 8 -or [Text.Encoding]::ASCII.GetString($header, 0, 4) -ne 'BTDX') { throw "$file isn't a BA2 archive" }
+        $version = [BitConverter]::ToUInt32($header, 4)
+        if ($version -eq 7 -or $version -eq 8) {
+            $stream.Position = 4
+            $stream.Write([BitConverter]::GetBytes([uint32]1), 0, 4)
+        } elseif ($version -ne 1) {
+            throw "$file is a version $version archive, which Fallout 4 VR can't read"
+        }
+        return $version
+    } finally {
+        $stream.Dispose()
+    }
+}
+
+# Copies `packs` into a folder as Fallout 4 VR loads them; returns the plugin names (.esm)
+function Copy-CreationClubPacks($packs, [string]$stage) {
+    if (-not (Test-Path -LiteralPath $stage)) { New-Item -ItemType Directory -Path $stage -Force | Out-Null }
+    $plugins = @()
+    foreach ($pack in $packs) {
+        $esm = "$($pack.Name).esm"
+        Copy-Item -LiteralPath $pack.Plugin -Destination (Join-Path $stage $esm) -Force
+        Convert-PluginToMaster (Join-Path $stage $esm)
+        foreach ($archive in $pack.Archives) {
+            $copy = Join-Path $stage ([IO.Path]::GetFileName($archive))
+            Copy-Item -LiteralPath $archive -Destination $copy -Force
+            $null = Set-ArchiveVersion1 $copy
+        }
+        $plugins += $esm
+    }
+    return $plugins
+}
+
+function Select-CreationClubPacks($packs, [string[]]$names) {
+    if ($names -contains 'all') {
+        return @($packs | Where-Object { -not $CreationClubKnownBad.ContainsKey($_.Name) })
+    }
+    $chosen = @()
+    foreach ($name in $names) {
+        $pack = @($packs | Where-Object { $_.Name -ieq ([IO.Path]::GetFileNameWithoutExtension($name)) }) | Select-Object -First 1
+        if (-not $pack) { Write-Warn "Your flat Fallout 4 has no Creation Club pack $name"; continue }
+        $chosen += $pack
+    }
+    return $chosen
+}
+
+function Install-CreationClub([string]$game, [string]$workDir) {
+    $flat = $FlatGamePath
+    if (-not $flat) { $flat = Find-GamePath $FlatSteamAppId 'Fallout 4' 'Fallout4.exe' }
+    if (-not $flat -or -not (Test-Path (Join-Path $flat 'Data'))) {
+        throw "Couldn't find flat Fallout 4. Run again with -FlatGamePath 'C:\path\to\Fallout 4' (the folder with Fallout4.exe)."
+    }
+    $packs = @(Get-CreationClubPacks (Join-Path $flat 'Data'))
+    Write-Note "Flat Fallout 4: $flat, with $($packs.Count) Creation Club packs"
+    if ($CreationClub.Count -eq 0) {
+        foreach ($pack in $packs) {
+            $bad = if ($CreationClubKnownBad.ContainsKey($pack.Name)) { "  (not for VR: $($CreationClubKnownBad[$pack.Name]))" } else { '' }
+            Write-Note ("  {0}  {1:N0} MB{2}" -f $pack.Name, ($pack.Bytes / 1MB), $bad)
+        }
+        Write-Note "Nothing copied: run again with -CreationClub <name>,<name> (or all). All players need the same packs."
+        return @()
+    }
+    $chosen = @(Select-CreationClubPacks $packs $CreationClub)
+    foreach ($pack in $chosen) {
+        if ($CreationClubKnownBad.ContainsKey($pack.Name)) { Write-Warn "$($pack.Name): $($CreationClubKnownBad[$pack.Name])" }
+    }
+    if ($chosen.Count -eq 0) { return @() }
+    $stage = Join-Path $workDir 'creation-club'
+    $plugins = @(Copy-CreationClubPacks $chosen $stage)
+    if ($Mo2ModsPath) {
+        $target = Join-Path $Mo2ModsPath 'Creation Club from flat Fallout 4'
+        $count = Copy-Tree $stage $target $false
+        Write-Note "Copied $count files to the MO2 mod folder $target. Tick it in MO2, and the plugins in its right pane."
+        return @()
+    }
+    $count = Copy-Tree $stage (Join-Path $game 'Data') $false
+    Write-Note "Copied $count files into Data: $($plugins -join ', ')"
+    return $plugins
+}
+
+# ---------------------------------------------------------------------------------------------------------------
 # Self test: the layout, copying and plugins.txt rules, on temporary folders
 
 function Invoke-SelfTest {
@@ -613,6 +746,29 @@ function Invoke-SelfTest {
         Set-Content -LiteralPath $placed -Value 'old'
         $placed = Install-SteamVRBinding $binding $imports
         Check ((Get-Content $placed) -eq 'new' -and (Get-Content (Join-Path $script:BackupDir 'steamvr-imports\steam.app.611660_frame_controller.json')) -eq 'old') 'a binding it replaces is backed up first'
+
+        $flatData = Join-Path $base 'flat\Data'
+        New-Item -ItemType Directory -Path $flatData -Force | Out-Null
+        $tes4 = [byte[]](0x54, 0x45, 0x53, 0x34, 0, 0, 0, 0, 0x01, 0x02, 0, 0, 9, 9)
+        [IO.File]::WriteAllBytes((Join-Path $flatData 'ccOTMFO4001-Remnants.esl'), $tes4)
+        $ba2 = [byte[]](0x42, 0x54, 0x44, 0x58, 8, 0, 0, 0, 0x47, 0x4E, 0x52, 0x4C)
+        [IO.File]::WriteAllBytes((Join-Path $flatData 'ccOTMFO4001-Remnants - Main.ba2'), $ba2)
+        $ba2[4] = 7
+        [IO.File]::WriteAllBytes((Join-Path $flatData 'ccOTMFO4001-Remnants - Textures.ba2'), $ba2)
+        [IO.File]::WriteAllBytes((Join-Path $flatData 'ccBGSFO4046-TesCan.esl'), $tes4)
+        MakeFile "$flatData\Fallout4.esm"; MakeFile "$flatData\DLCCoast - Main.ba2"
+        $packs = @(Get-CreationClubPacks $flatData)
+        Check ($packs.Count -eq 2 -and $packs[1].Name -eq 'ccOTMFO4001-Remnants' -and $packs[1].Archives.Count -eq 2) 'Creation Club packs are found with their archives, not the game''s own files'
+        Check (@(Select-CreationClubPacks $packs @('all')).Count -eq 1) "'all' leaves out a pack known to crash VR"
+        Check (@(Select-CreationClubPacks $packs @('ccotmfo4001-remnants.esl')).Count -eq 1) 'a pack is named in any case, with or without extension'
+        $stage = Join-Path $base 'cc-stage'
+        $ccPlugins = @(Copy-CreationClubPacks @($packs[1]) $stage)
+        Check ($ccPlugins.Count -eq 1 -and $ccPlugins[0] -eq 'ccOTMFO4001-Remnants.esm' -and (Test-Path (Join-Path $stage 'ccOTMFO4001-Remnants.esm'))) 'the .esl is copied as an .esm'
+        $copied = [IO.File]::ReadAllBytes((Join-Path $stage 'ccOTMFO4001-Remnants.esm'))
+        Check ([BitConverter]::ToUInt32($copied, 8) -eq 1 -and $copied[12] -eq 9) 'its header is a master, not light, the rest unchanged'
+        Check ([BitConverter]::ToUInt32([IO.File]::ReadAllBytes((Join-Path $stage 'ccOTMFO4001-Remnants - Main.ba2')), 4) -eq 1) 'a version 8 archive becomes version 1'
+        Check ([BitConverter]::ToUInt32([IO.File]::ReadAllBytes((Join-Path $stage 'ccOTMFO4001-Remnants - Textures.ba2')), 4) -eq 1) 'a version 7 archive becomes version 1'
+        Check ([BitConverter]::ToUInt32([IO.File]::ReadAllBytes((Join-Path $flatData 'ccOTMFO4001-Remnants - Main.ba2')), 4) -eq 8 -and (Test-Path (Join-Path $flatData 'ccOTMFO4001-Remnants.esl'))) 'the flat game''s files are left as they were'
     } finally {
         Remove-Item $base -Recurse -Force -ErrorAction SilentlyContinue
         $script:BackupDir = $null
@@ -679,6 +835,17 @@ try {
         } catch {
             Write-Warn "Not installed: $($_.Exception.Message)"
             $left += $mod.Name
+        }
+    }
+    if ($WithCreationClub) {
+        Write-Step 'Creation Club content from flat Fallout 4 (experimental)'
+        try {
+            $ccPlugins = @(Install-CreationClub $GamePath $workDir)
+            $plugins += $ccPlugins
+            if ($ccPlugins.Count -gt 0) { $done += "Creation Club ($($ccPlugins.Count) packs)" }
+        } catch {
+            Write-Warn "Not copied: $($_.Exception.Message)"
+            $left += 'Creation Club content'
         }
     }
     if ($plugins.Count -gt 0) {

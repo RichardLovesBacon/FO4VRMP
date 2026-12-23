@@ -1,6 +1,6 @@
 # Setting up, building and testing FO4VR Multiplayer
 
-From a Windows PC with Fallout 4 VR to two players seeing each other, one step at a time. Each step ends with
+From a Windows PC with Fallout 4 VR to up to four players in one game, one step at a time. Each step ends with
 what you should see. If you see something else, stop there and send the log
 (`Documents\My Games\Fallout4VR\F4SE\FO4VRMP.log`) and a description or short clip of what happened.
 
@@ -23,35 +23,97 @@ what you should see. If you see something else, stop there and send the log
 
 ## 2. Set up the game (once)
 
-**The quick way:** after step 3 below has the code on your PC, close the game and run `tools\install-mods.cmd` (double-click
-it, or from PowerShell in the repo folder). It finds the game through Steam and installs items 2 to 4 below plus
-Buffout 4 NG, which writes a crash log if the game crashes. Add `-WithHeisenberg` to install Heisenberg too, with FRIK,
-which it needs:
+Every player does this on their own PC. Close the game first.
+
+**The quick way:** after step 3 below has the code on your PC, run `tools\install-mods.cmd` from PowerShell in the repo
+folder (or double-click it for the basics alone). It finds the game through Steam and installs items 2 to 5 below:
+F4SEVR, the VR Address Library, Mods Config FO4 VR and Buffout 4 NG, which writes a crash log if the game crashes. Its
+options add more:
+
+| Option | What it adds | Who |
+| --- | --- | --- |
+| `-WithHeisenberg` | Heisenberg (picking things up with your hands) and FRIK (full body), which it needs | everyone, or no one: see step 6d |
+| `-WithSteamFrame` | SteamFrameControls, which maps the Steam Frame controllers' extra buttons, and its SteamVR binding | whoever plays with Steam Frame controllers, even only sometimes |
+| `-WithCreationClub -CreationClub <packs>` | Creation Club packs copied from your own flat Fallout 4 (below) | everyone the same packs, or no one |
+
+For example:
 
 ```powershell
+# a player with Index controllers
 tools\install-mods.cmd -WithHeisenberg
+# a player with Steam Frame controllers, sometimes or always
+tools\install-mods.cmd -WithHeisenberg -WithSteamFrame
 ```
 
-- F4SEVR, Buffout 4 and FRIK come from their authors' own downloads. The Address Library, Mods Config and Heisenberg are only
-  on Nexus Mods, which only lets premium members download through its API. With a premium API key (on nexusmods.com: your
-  account, then API keys), pass `-NexusApiKey <key>` and it downloads everything itself. Without one it opens each
-  mod's Files page in your browser: click "Manual download" on the main file and it picks the file up from your
-  Downloads folder when the download finishes.
-- With Mod Organizer 2, add `-Mo2ModsPath "<your MO2 folder>\mods"`: the Nexus mods go there, and you tick them in MO2.
+Running it again is safe: it installs the same things again, and the newest version of the ones from GitHub.
+
+- F4SEVR, Buffout 4, FRIK and SteamFrameControls come from their authors' own downloads. The Address Library, Mods Config and
+  Heisenberg are only on Nexus Mods, which only lets premium members download through its API. With a premium API key
+  (on nexusmods.com: your account, then API keys), pass `-NexusApiKey <key>` and it downloads everything itself. Without
+  one it opens each mod's Files page in your browser: click "Manual download" on the main file and it picks the file up
+  from your Downloads folder when the download finishes.
+- With Mod Organizer 2, add `-Mo2ModsPath "<your MO2 folder>\mods"`: the mods go there, and you tick them in MO2.
 - It backs up any file it replaces to `FO4VRMP-backup` in the game folder and lists what it copied in
   `FO4VRMP-mod-install.log`. A mod with an installer that asks questions is left for your mod manager; it says which.
-- `-Skip Buffout4` (or `F4SEVR`, `AddressLibrary`, `ModsConfig`) leaves one out, if you already have it.
-- **Steam Frame controllers:** add `-WithSteamFrame`. It installs SteamFrameControls (github.com/Georg-S/Fallout4VRSteamFrameControls),
-  which maps the Frame's extra buttons, and puts its SteamVR binding where SteamVR finds it. Then, once, in the game with
-  the Frame controllers on: SteamVR dashboard, Settings, Controllers, Manage Controller Bindings, Fallout 4 VR, Custom,
-  pick "Fallout 4 VR - Steam Frame Controls" and Save. SteamVR keeps one binding for each kind of controller, so a PC that
-  is sometimes used with Index controllers can have both.
-- **Index controllers** need no mod: in the same SteamVR screen, choose a binding that makes the Index act as Oculus
-  Touch controllers, and Save. The script reminds you at the end.
-- Controls don't have to match between players. Turn the controllers on before starting the game and don't swap them
-  while it runs: the game can crash.
-- With FRIK it also turns on archive invalidation in `Documents\My Games\Fallout4VR\Fallout4Custom.ini` (step 6), backing
-  the file up first.
+- `-Skip Buffout4` (or `F4SEVR`, `AddressLibrary`, `ModsConfig`, `FRIK`, `Heisenberg`, `SteamFrame`) leaves one out, if
+  you already have it.
+- With FRIK it also turns on archive invalidation in `Documents\My Games\Fallout4VR\Fallout4Custom.ini` (step 6),
+  backing the file up first.
+
+### Controllers
+
+Each player sets up their own controllers: they don't have to match. Turn the controllers on before starting the game,
+and don't swap them while it runs: the game can crash. The settings below are all in the game, in the SteamVR dashboard:
+**Settings, Controllers, Manage Controller Bindings, Fallout 4 VR**. SteamVR keeps one binding for each kind of
+controller, so a PC used with both Index and Steam Frame controllers sets each up once, and SteamVR picks the right one.
+
+- **Valve Index:** no mod. Choose a binding that makes the Index act as Oculus Touch controllers, and Save. The game
+  otherwise treats the Index as old Vive wands.
+- **Steam Frame:** after `-WithSteamFrame`, with the Frame controllers on, choose **Custom**, then **Fallout 4 VR - Steam
+  Frame Controls**, and Save. SteamFrameControls' own settings are in `Data\F4SE\Plugins\SteamFrameControls.ini`.
+  It is new and hasn't been tried with this mod yet: if buttons do odd things, tell me, and try without it
+  (`-Skip SteamFrame` on a fresh install, or move `SteamFrameControls.dll` out of `Data\F4SE\Plugins`).
+
+### Other mods: what has to match
+
+Our mod names everything it shares by the plugin it comes from. So:
+
+- **Must match on every PC:** anything with a plugin (`.esm`, `.esp`, `.esl`) that adds or changes items, characters,
+  enemies, quests or places, the Creation Club packs among them. If one player lacks a plugin, what comes from it is
+  missing or out of step for them. When you link, the mod compares your plugins and says what someone lacks (step 6f).
+- **Can differ:** controller bindings and SteamFrameControls, textures and other looks-only mods, sound, ENB and
+  performance settings, FRIK's settings.
+
+### Creation Club content from flat Fallout 4 (experimental)
+
+Fallout 4 VR never got the Creation Club content, the next-gen update's free packs among them (Enclave Remnants and
+others). If you own flat Fallout 4, the installer can copy the packs your flat game has into Fallout 4 VR, as VR can
+load them: each `.esl` copied as an `.esm`, and the archives' next-gen header version set back to the old one (the files
+are otherwise the same). Your flat game isn't changed, and nothing is downloaded: every player copies their own.
+
+1. List the packs your flat game has:
+
+   ```powershell
+   tools\install-mods.cmd -WithCreationClub -Skip F4SEVR,AddressLibrary,ModsConfig,Buffout4
+   ```
+
+   It prints each pack's name and size. `-FlatGamePath "C:\...\Fallout 4"` points at flat Fallout 4 if Steam doesn't
+   find it.
+2. Agree on the packs, and everyone copies the same ones:
+
+   ```powershell
+   tools\install-mods.cmd -WithCreationClub -CreationClub ccOTMFO4001-Remnants -Skip F4SEVR,AddressLibrary,ModsConfig,Buffout4
+   ```
+
+   Several are separated by commas. `all` copies every pack but the ones known to crash VR (the Tesla Cannon,
+   `ccBGSFO4046-TesCan`, is reported to crash the game when it spawns).
+3. Try them on a spare save, one pack at a time: some next-gen packs were made for the updated flat game and may not
+   work in VR. If the game crashes at start or on loading, send the crash log, and take the pack out: delete its
+   `.esm` and `.ba2` files from the game's `Data` folder (they're listed in `FO4VRMP-mod-install.log`), and its line
+   from `%LOCALAPPDATA%\Fallout4VR\plugins.txt`.
+
+The usual way to load `.esl` files in VR, FalloutVRESL, isn't used: it is reported to crash the game whenever a
+workshop is used, and building is shared.
 
 By hand:
 
@@ -60,7 +122,7 @@ By hand:
    `Fallout4VR.exe` is) and start the game with `f4sevr_loader.exe` from now on. If F4SEVR doesn't load, no plugin will.
 3. **VR Address Library for F4SEVR**, from Nexus Mods (search for its name). Install it with your mod manager, or copy
    its `Data` folder into the game folder.
-4. Optional: **Mods Config FO4 VR**, which puts this mod's settings on a page in the game's menu.
+4. **Mods Config FO4 VR**, which puts this mod's settings on a page in the game's menu (and its "Go to a player" button).
 5. Optional: **Buffout 4 NG** (<https://github.com/alandtse/Buffout4/releases>, the latest `Buffout4_NG` archive), which
    writes a crash log to send me if the game crashes.
 6. Optional: **Heisenberg** (Nexus Mods 99105), for picking things up with your hands, with **FRIK**
@@ -272,7 +334,7 @@ crashes at start with Heisenberg and not without it, send the crash log (Buffout
 
 ### Step 6e: shots, names, XP, going to a player
 
-Both of you rebuild first: this version speaks protocol 14.
+All of you rebuild first: this version speaks protocol 14 or later.
 
 1. Stand a few metres apart and fire: the other player should see a flash at your gun and a short streak where the shot
    went, as well as hear it. The first shot's log line ("GearSync: your first shot left the gun at ... going ...; your
@@ -310,7 +372,7 @@ All of you rebuild first: this version speaks protocol 17.
 6. Talk to someone: the log lists who says what ("SpeechWatch: ..."). Nothing is shared yet; the lines are for the next
    step.
 7. On linking, each game sends the list of plugins it has loaded. With the same mods on both PCs the log says
-   "Plugins: <name>'s game has the same N plugins". If not, a message says what one of you lacks ("Ralex lacks your
+   "Plugins: <name>'s game has the same N plugins". If not, a message says what one of you lacks ("<name> lacks your
    ccBGSFO4116.esl"), and the log lists them all. What comes from a missing plugin (its enemies, items, places) can be
    missing or out of step; a plugin that only changes looks (textures, lighting) is fine to differ.
 
@@ -331,10 +393,10 @@ scrapping something built before still reaches the other game.
 
 ## Known limits
 
-- Quests, loot and the rest of the world stay each player's own. The joining player's characters follow the host's,
-  but they don't fight on their own there: attacks and animations are only the host's game's, so in the joining
-  game an enemy walks with its weapon but may not show its swing or shot. Both players need the same plugins and the
-  same save.
+- Quest stages are shared for quests every game has running; dialogue, choices and loot stay each player's own. The
+  joining players' characters follow the host's, but they don't fight on their own there: attacks and animations are
+  only the host's game's, so in a joining game an enemy walks with its weapon but may not show its swing or shot.
+  Everyone needs the same plugins (the mod checks on linking) and the same save.
 - The world is shared only through what the player does: picking up, containers, doors, locks. Terminals and anything a
   quest changes aren't shared.
 - Building is shared as placed objects: something the other player built isn't part of your settlement, so it doesn't
@@ -342,6 +404,6 @@ scrapping something built before still reaches the other game.
   the builder's workbench. Items moved in a workbench's inventory are, as it is a container.
 - The other player looks like your own character (the NPC is a copy of the player's base form). `sAvatarPlugin` and
   `iAvatarFormID` can point at any other NPC.
-- Their character is placed in your world, so a save made while they're linked may keep a copy of it; the mod removes
-  such copies when you come near them. Unlinking (`sMode = "off"`) before saving is still the cleanest.
+- Their character is placed in your world. The mod takes it out while the game saves, and removes any copy an older
+  save kept when you come near it.
 - Hands follow the controllers' positions, not yet their rotation, and fingers don't move.
