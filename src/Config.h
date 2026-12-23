@@ -32,6 +32,8 @@ namespace fo4vrmp
         int sendRateHz = 30;
         int smoothingDelayMs = 100;
         bool driveBones = true;
+        // the other player's character has its AI turned off rather than being held in place (restrained)
+        bool avatarAiOff = true;
         std::string avatarPlugin = "Fallout4.esm";
         std::uint32_t avatarFormId = 0x7;
         float mirrorDistance = 140.0f;

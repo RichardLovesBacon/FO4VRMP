@@ -34,6 +34,7 @@ namespace fo4vrmp
         sendRateHz = static_cast<int>(std::clamp<std::int64_t>(section["iSendRateHz"].value_or<std::int64_t>(30), 1, 90));
         smoothingDelayMs = static_cast<int>(std::clamp<std::int64_t>(section["iSmoothingDelayMs"].value_or<std::int64_t>(100), 0, 1000));
         driveBones = section["bDriveBones"].value_or(true);
+        avatarAiOff = section["bAvatarAIOff"].value_or(true);
         avatarPlugin = section["sAvatarPlugin"].value_or<std::string>("Fallout4.esm");
         avatarFormId = static_cast<std::uint32_t>(section["iAvatarFormID"].value_or<std::int64_t>(0x7));
         mirrorDistance = section["fMirrorDistance"].value_or(140.0f);

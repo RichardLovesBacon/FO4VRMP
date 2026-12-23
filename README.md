@@ -82,6 +82,7 @@ page of its in-game menu.
 | `iSendRateHz` | `30` | Pose updates sent per second |
 | `iSmoothingDelayMs` | `100` | How far behind the other player their body moves |
 | `bDriveBones` | `true` | Head and arms follow the headset and controllers |
+| `bAvatarAIOff` | `true` | The other player's character has its AI off instead of being held in place, so it walks instead of sliding |
 | `sAvatarPlugin`, `iAvatarFormID` | `"Fallout4.esm"`, `0x7` | The NPC that stands in for the other player |
 | `fMirrorDistance` | `140.0` | Mirror test: how far in front of you your copy stands |
 | `bShareEnemies` | `true` | Damage and kills on enemies happen in both games |

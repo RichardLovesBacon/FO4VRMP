@@ -50,6 +50,12 @@ namespace fo4vrmp
         std::unordered_set<RE::TESFormID> _equipped; // what the stand-in was given
         RE::TESObjectWEAP* _remoteWeapon = nullptr;
         std::uint64_t _nextWeaponCheckMs = 0;
+        // tries at drawing or putting away the stand-in's weapon since the other player's gear last changed: each
+        // restarts its animation, so they stop after a few
+        int _drawTries = 0;
+        // times the stand-in's weapon was found out when it should be away, or away when it should be out, in the
+        // last 30 s
+        int _drawMismatches = 0;
         int _shotsHeard = 0;
         bool _noLocalSoundLogged = false;
         bool _noRemoteSoundLogged = false;

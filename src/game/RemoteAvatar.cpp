@@ -7,6 +7,7 @@
 #include <numbers>
 
 #include "core/game/Console.h"
+#include "core/game/GameUtils.h"
 #include "core/game/PlayerNodes.h"
 #include "game/Convert.h"
 #include "game/GameActors.h"
@@ -194,12 +195,21 @@ namespace fo4vrmp
         }
 
         // it is moved by the mod: its own AI would walk it away
-        actor->SetRestrained(true);
+        if (settings.aiOff) {
+            game::callPapyrusMethod(actor, "EnableAI", false, false);
+        } else {
+            actor->SetRestrained(true);
+        }
         const auto id = actor->GetFormID();
         game::console::executeCommand(std::format("{:08X}.ModAV Health {}", id, EXTRA_HEALTH));
         _failedBase.reset();
         _boneTreeFound.reset();
-        logger::info("RemoteAvatar: placed {:08X} at ({:.0f}, {:.0f}, {:.0f})", actor->GetFormID(), position.x, position.y, position.z);
+        logger::info("RemoteAvatar: placed {:08X} at ({:.0f}, {:.0f}, {:.0f}), its AI {}",
+            actor->GetFormID(),
+            position.x,
+            position.y,
+            position.z,
+            settings.aiOff ? "turned off" : "on but held in place");
         return actor;
     }
 

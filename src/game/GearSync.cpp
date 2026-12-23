@@ -227,14 +227,20 @@ namespace fo4vrmp
             _equipped = std::move(wanted);
             _remoteWeapon = weapon;
             _remoteGearChanged = false;
+            _drawTries = 0;
             _nextWeaponCheckMs = nowMs + 1000; // equipping takes a moment
         }
 
-        // weapon out or away, as theirs is; asked again now and then, as equipping can put it away
+        // weapon out or away, as theirs is; asked again a few times, as equipping can put it away. Not for ever: each
+        // ask restarts the draw animation, which over and over looks like an idle starting again
         if (nowMs >= _nextWeaponCheckMs) {
             _nextWeaponCheckMs = nowMs + 1000;
             if (avatar->GetWeaponMagicDrawn() != _remoteGear->weaponDrawn) {
-                avatar->DrawWeaponMagicHands(_remoteGear->weaponDrawn);
+                ++_drawMismatches;
+                if (_drawTries < 3) {
+                    ++_drawTries;
+                    avatar->DrawWeaponMagicHands(_remoteGear->weaponDrawn);
+                }
             }
         }
 
@@ -245,6 +251,13 @@ namespace fo4vrmp
             }
             _shotsHeard = 0;
             _shotsSent = 0;
+            if (_drawMismatches) {
+                logger::info("GearSync: the stand-in's weapon was {} when the other player's was {}, {} times in the last 30 s",
+                    _remoteGear->weaponDrawn ? "away" : "out",
+                    _remoteGear->weaponDrawn ? "out" : "away",
+                    _drawMismatches);
+            }
+            _drawMismatches = 0;
         }
     }
 

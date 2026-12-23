@@ -275,6 +275,14 @@ namespace fo4vrmp
                 continue;
             }
             const auto actor = map.lookup(puppet.ref);
+            // one the game has off here but the host's has on, such as an ambush the host set off: turned on, once,
+            // so both see it. Spawned actors are left to the copies.
+            if (actor && actor->IsDisabled() && !actor->IsDead(false) && (actor->GetFormID() >> 24) != 0xFF && !puppet.turnedOn) {
+                puppet.turnedOn = true;
+                actors::show(actor);
+                ++_turnedOn;
+                continue;
+            }
             if (!actor || !actor->Get3D()) {
                 continue;
             }
@@ -353,6 +361,10 @@ namespace fo4vrmp
                     _speedOverwritten);
                 logger::info("ActorSync: {} gunshots of the host's actors sounded", _shotSounds);
             }
+            if (_turnedOn) {
+                logger::info("ActorSync: turned on {} actors that were off here but on in the host's game", _turnedOn);
+            }
+            _turnedOn = 0;
             _shotSounds = 0;
             _copiesMade = 0;
             _moveEventsTaken = 0;

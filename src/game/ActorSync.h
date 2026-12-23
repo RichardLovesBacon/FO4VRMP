@@ -62,6 +62,7 @@ namespace fo4vrmp
             std::uint64_t nextShotSoundMs = 0;
             bool restrained = false;
             RE::TESFormID actor = 0; // the actor it was restrained on
+            bool turnedOn = false; // it was off (disabled) here while the host's game had it, and was turned on
         };
 
         void releasePuppet(Puppet& puppet);
@@ -95,6 +96,7 @@ namespace fo4vrmp
         std::unordered_set<RE::TESFormID> _hidden; // the joining game's own spawned actors, disabled
         std::uint64_t _nextHideMs = 0;
         int _copiesMade = 0;
+        int _turnedOn = 0; // actors turned on in the last 30 s because the host's game has them
         // for the log: how the puppets' animations took the motion given
         int _moveEventsTaken = 0;
         int _moveEventsRefused = 0;
