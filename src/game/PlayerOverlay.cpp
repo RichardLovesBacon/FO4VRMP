@@ -36,24 +36,14 @@ namespace fo4vrmp
             return instance;
         }
 
-        float length(const net::Vec3& v)
-        {
-            return std::sqrt(v.x * v.x + v.y * v.y + v.z * v.z);
-        }
-
         net::Vec3 scaled(const net::Vec3& v, const float s)
         {
             return { v.x * s, v.y * s, v.z * s };
         }
 
-        net::Vec3 cross(const net::Vec3& a, const net::Vec3& b)
-        {
-            return { a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x };
-        }
-
         net::Vec3 normalized(const net::Vec3& v)
         {
-            const float l = length(v);
+            const float l = net::length(v);
             return l > 1e-4f ? scaled(v, 1.0f / l) : net::Vec3{ 0.0f, 0.0f, 1.0f };
         }
 
@@ -68,14 +58,14 @@ namespace fo4vrmp
             frame.addQuad(at(center - right - up), at(center + right - up), at(center + right + up), at(center - right + up), color);
         }
 
-        void addShot(render::PrimitiveDraw& frame, const net::Muzzle& muzzle, const net::Vec3& viewer, const std::uint64_t age)
+        void drawShot(render::PrimitiveDraw& frame, const net::Muzzle& muzzle, const net::Vec3& viewer, const std::uint64_t age)
         {
             const net::Vec3 dir = normalized(muzzle.dir);
             const net::Vec3 toViewer = normalized(viewer - muzzle.pos);
             // the streak's width, across it as the viewer sees it
-            net::Vec3 side = cross(dir, toViewer);
-            if (length(side) < 1e-3f) {
-                side = cross(dir, { 0.0f, 0.0f, 1.0f });
+            net::Vec3 side = net::cross(dir, toViewer);
+            if (net::length(side) < 1e-3f) {
+                side = net::cross(dir, { 0.0f, 0.0f, 1.0f });
             }
             side = normalized(side);
 
@@ -90,7 +80,7 @@ namespace fo4vrmp
             }
             if (age < FLASH_MS) {
                 // two crossed squares facing the viewer, a little ahead of the muzzle
-                const net::Vec3 up = normalized(cross(toViewer, side));
+                const net::Vec3 up = normalized(net::cross(toViewer, side));
                 const net::Vec3 center = muzzle.pos + scaled(dir, FLASH_SIZE * 0.6f);
                 const auto flash = render::Color::rgba(255, 190, 80, 230);
                 addFacingQuad(frame, center, scaled(side, FLASH_SIZE), scaled(up, FLASH_SIZE * 0.5f), flash);
@@ -102,7 +92,7 @@ namespace fo4vrmp
         void addMarker(render::PrimitiveDraw& frame, const net::Vec3& head, const net::Vec3& viewer, const std::string& name, const float distance)
         {
             const net::Vec3 toViewer = normalized(viewer - head);
-            const net::Vec3 side = normalized(cross({ 0.0f, 0.0f, 1.0f }, toViewer));
+            const net::Vec3 side = normalized(net::cross({ 0.0f, 0.0f, 1.0f }, toViewer));
             // the marker keeps about the same size on screen however far it is
             const float size = (std::max)(4.0f, distance * 0.012f);
             const net::Vec3 center = head + net::Vec3{ 0.0f, 0.0f, NAME_ABOVE_HEAD + size };
@@ -138,12 +128,12 @@ namespace fo4vrmp
             if (settings.shots) {
                 for (const auto& shot : _shots) {
                     if (nowMs >= shot.startMs) {
-                        addShot(world, shot.muzzle, *viewer, nowMs - shot.startMs);
+                        drawShot(world, shot.muzzle, *viewer, nowMs - shot.startMs);
                     }
                 }
             }
             for (const auto& tag : tags) {
-                const float distance = length(tag.head - *viewer);
+                const float distance = net::length(tag.head - *viewer);
                 if (distance < MARKER_DISTANCE) {
                     if (settings.nameTags) {
                         world.addBillboardText(tag.name, at(tag.head + net::Vec3{ 0.0f, 0.0f, NAME_ABOVE_HEAD }), render::colors::White, 1.6f);
