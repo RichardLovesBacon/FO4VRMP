@@ -50,7 +50,7 @@ Recommended:
 Optional: [Heisenberg](https://www.nexusmods.com/fallout4/mods/99105), to pick things up with your hands, with
 [FRIK](https://github.com/rollingrock/Fallout-4-VR-Body/releases), which it needs. Both players should have it, or neither.
 
-`tools\install-mods.cmd` downloads and installs all of these (Heisenberg with `-WithHeisenberg`): see
+`tools\install-mods.cmd` downloads and installs all of these (Heisenberg with `-WithHeisenberg`, Steam Frame controls with `-WithSteamFrame`): see
 [the setup guide](docs/SETUP.md#2-set-up-the-game-once).
 
 ## Installation

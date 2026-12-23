@@ -41,6 +41,15 @@ tools\install-mods.cmd -WithHeisenberg
 - It backs up any file it replaces to `FO4VRMP-backup` in the game folder and lists what it copied in
   `FO4VRMP-mod-install.log`. A mod with an installer that asks questions is left for your mod manager; it says which.
 - `-Skip Buffout4` (or `F4SEVR`, `AddressLibrary`, `ModsConfig`) leaves one out, if you already have it.
+- **Steam Frame controllers:** add `-WithSteamFrame`. It installs SteamFrameControls (github.com/Georg-S/Fallout4VRSteamFrameControls),
+  which maps the Frame's extra buttons, and puts its SteamVR binding where SteamVR finds it. Then, once, in the game with
+  the Frame controllers on: SteamVR dashboard, Settings, Controllers, Manage Controller Bindings, Fallout 4 VR, Custom,
+  pick "Fallout 4 VR - Steam Frame Controls" and Save. SteamVR keeps one binding for each kind of controller, so a PC that
+  is sometimes used with Index controllers can have both.
+- **Index controllers** need no mod: in the same SteamVR screen, choose a binding that makes the Index act as Oculus
+  Touch controllers, and Save. The script reminds you at the end.
+- Controls don't have to match between players. Turn the controllers on before starting the game and don't swap them
+  while it runs: the game can crash.
 - With FRIK it also turns on archive invalidation in `Documents\My Games\Fallout4VR\Fallout4Custom.ini` (step 6), backing
   the file up first.
 

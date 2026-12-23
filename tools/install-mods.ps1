@@ -10,6 +10,11 @@
       Buffout 4 NG (crash logs)          recommended  GitHub releases of alandtse/Buffout4
       Heisenberg (hands physics)         optional     Nexus Mods 99105, with -WithHeisenberg
       FRIK (full body), which Heisenberg needs        GitHub releases of rollingrock/Fallout-4-VR-Body, with -WithHeisenberg
+      SteamFrameControls (Steam Frame controllers)    optional     GitHub releases of Georg-S/Fallout4VRSteamFrameControls, with -WithSteamFrame
+
+    With -WithSteamFrame it also puts that mod's SteamVR binding in Documents\steamvr\input\imports, where SteamVR's
+    binding screen finds it: you still pick it there once (the script says how). At the end it says how to set up
+    Index controllers, which need only a change in SteamVR.
 
     F4SEVR and Buffout 4 come straight from their authors' own downloads. The rest are only on Nexus Mods,
     which only lets premium members download through its API. With a premium API key
@@ -37,8 +42,12 @@
 .PARAMETER WithHeisenberg
     Also install Heisenberg, and FRIK, which it needs.
 
+.PARAMETER WithSteamFrame
+    Also install SteamFrameControls, for Steam Frame controllers, and its SteamVR binding. Harmless with other
+    controllers: SteamVR keeps a binding for each kind of controller.
+
 .PARAMETER Skip
-    Names of mods to leave out: F4SEVR, AddressLibrary, ModsConfig, Buffout4, FRIK, Heisenberg.
+    Names of mods to leave out: F4SEVR, AddressLibrary, ModsConfig, Buffout4, FRIK, Heisenberg, SteamFrame.
 
 .PARAMETER SelfTest
     Runs the script's own checks on temporary folders, without downloading or touching the game. Used by CI.
@@ -49,6 +58,7 @@ param(
     [string]$Mo2ModsPath,
     [string]$NexusApiKey = $env:NEXUS_API_KEY,
     [switch]$WithHeisenberg,
+    [switch]$WithSteamFrame,
     [string[]]$Skip = @(),
     [switch]$SelfTest
 )
@@ -98,8 +108,16 @@ function Get-Mods {
         $mods += [pscustomobject]@{ Key = 'Heisenberg'; Name = 'Heisenberg (hands physics)'; Kind = 'Nexus'
             Url = ''; NexusId = 99105; FileHint = '' }
     }
+    if ($WithSteamFrame) {
+        # an F4SEVR plugin plus a SteamVR binding for the Frame's controllers; the binding is installed after it
+        $mods += [pscustomobject]@{ Key = 'SteamFrame'; Name = 'SteamFrameControls (Steam Frame controllers)'; Kind = 'GitHub'
+            Url = 'Georg-S/Fallout4VRSteamFrameControls'; NexusId = 0; FileHint = '^SteamFrameControls.*\.zip$' }
+    }
     return $mods | Where-Object { $Skip -notcontains $_.Key }
 }
+
+# SteamFrameControls' SteamVR binding, from the same release
+$SteamFrameBindingHint = '^steam\.app\.611660_frame_controller\.json$'
 
 function Write-Step([string]$text) { Write-Host ''; Write-Host "== $text" -ForegroundColor Cyan }
 function Write-Note([string]$text) { Write-Host "   $text" }
@@ -459,6 +477,50 @@ function Install-Mod($mod, [string]$archive, [string]$workDir, [string]$game) {
 }
 
 # ---------------------------------------------------------------------------------------------------------------
+# SteamVR bindings
+
+# Where SteamVR's binding screen looks for bindings to import: Documents\steamvr\input\imports
+function Get-SteamVRImportsFolder {
+    return (Join-Path ([Environment]::GetFolderPath('MyDocuments')) 'steamvr\input\imports')
+}
+
+# Puts a downloaded binding file in the imports folder, backing up one of the same name it replaces
+function Install-SteamVRBinding([string]$file, [string]$imports) {
+    if (-not (Test-Path -LiteralPath $imports)) { New-Item -ItemType Directory -Path $imports -Force | Out-Null }
+    $target = Join-Path $imports ([IO.Path]::GetFileName($file))
+    if ((Test-Path -LiteralPath $target) -and $script:BackupDir) {
+        $backup = Join-Path $script:BackupDir ('steamvr-imports\' + [IO.Path]::GetFileName($file))
+        $backupParent = Split-Path $backup -Parent
+        if (-not (Test-Path -LiteralPath $backupParent)) { New-Item -ItemType Directory -Path $backupParent -Force | Out-Null }
+        if (-not (Test-Path -LiteralPath $backup)) { Copy-Item -LiteralPath $target -Destination $backup -Force }
+    }
+    Copy-Item -LiteralPath $file -Destination $target -Force
+    if ($script:InstallLog) { Add-Content -LiteralPath $script:InstallLog -Value $target }
+    return $target
+}
+
+function Get-SteamFrameBinding($mod, [string]$workDir) {
+    $release = Invoke-RestMethod -Uri "https://api.github.com/repos/$($mod.Url)/releases/latest" -UserAgent $UserAgent
+    $asset = @($release.assets | Where-Object { $_.name -match $SteamFrameBindingHint }) | Select-Object -First 1
+    if (-not $asset) { throw "the latest release of $($mod.Url) ($($release.tag_name)) has no SteamVR binding file" }
+    $file = Join-Path $workDir $asset.name
+    Write-Note "Downloading $($asset.name) ($($release.tag_name))"
+    Save-Url $asset.browser_download_url $file
+    return $file
+}
+
+function Write-ControllerHelp([bool]$frameBinding) {
+    Write-Step "Controllers (each PC sets its own; they don't have to match)"
+    Write-Note "Turn the controllers on before starting the game, and don't swap them while it runs: the game can crash."
+    Write-Note 'Valve Index: in the game, open the SteamVR dashboard, Settings, Controllers, Manage Controller Bindings,'
+    Write-Note '  Fallout 4 VR, and choose a binding that makes the Index act as Oculus Touch controllers. Save.'
+    if ($frameBinding) {
+        Write-Note 'Steam Frame: in the same place, with the Frame controllers on, choose Custom, then'
+        Write-Note "  'Fallout 4 VR - Steam Frame Controls' (it's in the list now), and Save."
+    }
+}
+
+# ---------------------------------------------------------------------------------------------------------------
 # Self test: the layout, copying and plugins.txt rules, on temporary folders
 
 function Invoke-SelfTest {
@@ -537,6 +599,20 @@ function Invoke-SelfTest {
         Check (Set-ArchiveInvalidation $fresh) 'a missing ini is made'
         $lines = @(Get-Content $fresh)
         Check ($lines.Count -eq 3 -and $lines[0] -eq '[Archive]') 'with just the [Archive] section'
+
+        $f = Join-Path $base 'frame'
+        MakeFile "$f\F4SE\Plugins\SteamFrameControls.dll"; MakeFile "$f\F4SE\Plugins\SteamFrameControls.ini"
+        $l = Get-ArchiveLayout $f
+        Check ($l.Kind -eq 'Data' -and $l.Path -eq $f) 'the Steam Frame archive is a Data folder'
+        Check ('steam.app.611660_frame_controller.json' -match $SteamFrameBindingHint) 'the Steam Frame binding file is recognised'
+        $imports = Join-Path $base 'Documents\steamvr\input\imports'
+        $binding = Join-Path $base 'steam.app.611660_frame_controller.json'
+        Set-Content -LiteralPath $binding -Value 'new'
+        $placed = Install-SteamVRBinding $binding $imports
+        Check ((Test-Path -LiteralPath $placed) -and (Get-Content $placed) -eq 'new') 'the binding goes in the imports folder, made if missing'
+        Set-Content -LiteralPath $placed -Value 'old'
+        $placed = Install-SteamVRBinding $binding $imports
+        Check ((Get-Content $placed) -eq 'new' -and (Get-Content (Join-Path $script:BackupDir 'steamvr-imports\steam.app.611660_frame_controller.json')) -eq 'old') 'a binding it replaces is backed up first'
     } finally {
         Remove-Item $base -Recurse -Force -ErrorAction SilentlyContinue
         $script:BackupDir = $null
@@ -580,6 +656,7 @@ $plugins = @()
 $done = @()
 $doneKeys = @()
 $left = @()
+$frameBinding = $false
 try {
     foreach ($mod in $mods) {
         Write-Step $mod.Name
@@ -588,6 +665,17 @@ try {
             $plugins += @(Install-Mod $mod $archive $workDir $GamePath)
             $done += $mod.Name
             $doneKeys += $mod.Key
+            if ($mod.Key -eq 'SteamFrame') {
+                try {
+                    $placed = Install-SteamVRBinding (Get-SteamFrameBinding $mod $workDir) (Get-SteamVRImportsFolder)
+                    Write-Note "Put its SteamVR binding in $placed"
+                    $frameBinding = $true
+                } catch {
+                    Write-Warn "Its SteamVR binding wasn't installed: $($_.Exception.Message)"
+                    Write-Warn "Get steam.app.611660_frame_controller.json from github.com/$($mod.Url)/releases and import it in SteamVR."
+                    $left += 'the Steam Frame SteamVR binding'
+                }
+            }
         } catch {
             Write-Warn "Not installed: $($_.Exception.Message)"
             $left += $mod.Name
@@ -611,3 +699,4 @@ if ($done.Count -gt 0) { Write-Note "Installed: $($done -join ', ')" }
 if ($left.Count -gt 0) { Write-Warn "Still to install by hand: $($left -join ', ')" }
 if (Test-Path $script:BackupDir) { Write-Note "Files it replaced are in $($script:BackupDir)" }
 Write-Note 'Start the game with f4sevr_loader.exe in the game folder (or through your mod manager).'
+Write-ControllerHelp $frameBinding
