@@ -552,7 +552,9 @@ function Get-CreationClubPacks([string]$flatData) {
     foreach ($plugin in @(Get-ChildItem -LiteralPath $flatData -File | Where-Object { $_.Name -imatch '^cc.+\.(esl|esm|esp)$' } | Sort-Object Name)) {
         $name = [IO.Path]::GetFileNameWithoutExtension($plugin.Name)
         $archives = @(Get-ChildItem -LiteralPath $flatData -File | Where-Object { $_.Name -like "$name - *.ba2" })
-        $bytes = ($archives | Measure-Object Length -Sum).Sum
+        # added up by hand: Measure-Object on no archives has no Sum, which strict mode refuses
+        [int64]$bytes = 0
+        foreach ($archive in $archives) { $bytes += $archive.Length }
         $packs += [pscustomobject]@{ Name = $name; Plugin = $plugin.FullName; Archives = @($archives | ForEach-Object { $_.FullName }); Bytes = [int64]$bytes }
     }
     return $packs
