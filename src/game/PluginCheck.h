@@ -19,8 +19,12 @@ namespace fo4vrmp
     public:
         // The game's data is loaded: the list can be read
         void dataLoaded();
+
         // Send the list again (a player linked)
-        void resend() { _sendWanted = true; }
+        void resend()
+        {
+            _sendWanted = true;
+        }
 
         // Sends the list once it is wanted, the data is loaded and a player is linked
         void update(net::Session& session);

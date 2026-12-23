@@ -15,7 +15,9 @@ namespace fo4vrmp
         std::string lowered(std::string_view text)
         {
             std::string out(text);
-            std::ranges::transform(out, out.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+            std::ranges::transform(out, out.begin(), [](unsigned char c) {
+                return static_cast<char>(std::tolower(c));
+            });
             return out;
         }
 
