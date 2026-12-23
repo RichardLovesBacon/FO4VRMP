@@ -283,7 +283,7 @@ Both of you rebuild first: this version speaks protocol 14.
 
 ### Step 6f: fights, quests, dying, saves
 
-Both of you rebuild first: this version speaks protocol 15.
+Both of you rebuild first: this version speaks protocol 16.
 
 1. Fight something together, the joining player nearer to it: the enemies should go for them too, not only for the
    host. The host's log says every 30 seconds how many enemies were turned ("CombatShare: ...").
@@ -294,7 +294,11 @@ Both of you rebuild first: this version speaks protocol 15.
    back to the other player ("Link: back after dying" in their log).
 4. Save while the other player is beside you: the log says "Save: took 1 other players' characters out of the world",
    and they come back at once. Loading that save later has no stray copy of them.
-5. Talk to someone: the log lists who says what ("SpeechWatch: ..."). Nothing is shared yet; the lines are for the next
+5. Outdoors, walk 100 m or more apart and fire: the other player should still hear the shot's far echo, as with an
+   NPC's. The log says "far echoes played" every 30 seconds, and once your weapon's sound, echo and projectile. Fire
+   different guns near each other: a laser should show a red beam and flash, plasma a green bolt that flies, a
+   shotgun several streaks, a pistol a faint tracer.
+6. Talk to someone: the log lists who says what ("SpeechWatch: ..."). Nothing is shared yet; the lines are for the next
    step.
 
 `bShareQuests` and `bReturnAfterDeath` turn the quest and death parts off.

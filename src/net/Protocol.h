@@ -19,7 +19,7 @@
 namespace fo4vrmp::net
 {
     inline constexpr std::uint32_t PROTOCOL_MAGIC = 0x504D5646; // "FVMP" read as little-endian
-    inline constexpr std::uint8_t PROTOCOL_VERSION = 15;
+    inline constexpr std::uint8_t PROTOCOL_VERSION = 16;
     inline constexpr std::size_t MAX_NAME_LENGTH = 32;
     inline constexpr std::size_t MAX_PLUGIN_LENGTH = 255;
     inline constexpr std::size_t MAX_ACTOR_STATES = 32; // per packet: about 1.3 KB, under one UDP datagram
@@ -292,6 +292,11 @@ namespace fo4vrmp::net
         std::optional<FormRef> sound;
         // where the last of them left the gun
         std::optional<Muzzle> muzzle;
+        // the far echo the weapon makes outdoors (its sound keyword mapping's exterior tail), heard much farther
+        std::optional<FormRef> tail;
+        // what each shot fires (the weapon's mods can set it), and how many at once (a shotgun's pellets)
+        std::optional<FormRef> projectile;
+        std::uint8_t pellets = 1;
 
         friend bool operator==(const PlayerFired&, const PlayerFired&) = default;
     };

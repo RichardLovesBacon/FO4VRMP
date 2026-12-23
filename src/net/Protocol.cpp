@@ -405,6 +405,15 @@ namespace fo4vrmp::net
                         w.vec3(p.muzzle->pos);
                         w.vec3(p.muzzle->dir);
                     }
+                    w.u8(p.tail ? 1 : 0);
+                    if (p.tail) {
+                        writeFormRef(w, *p.tail);
+                    }
+                    w.u8(p.projectile ? 1 : 0);
+                    if (p.projectile) {
+                        writeFormRef(w, *p.projectile);
+                    }
+                    w.u8(p.pellets);
                 } else if constexpr (std::is_same_v<T, PlayerXP>) {
                     writeHeader(w, PacketType::PlayerXP);
                     w.u32(p.amount);
@@ -730,6 +739,23 @@ namespace fo4vrmp::net
                     return std::nullopt;
                 }
                 x.muzzle = m;
+            }
+            for (auto* ref : { &x.tail, &x.projectile }) {
+                const std::uint8_t has = r.u8();
+                if (!r.ok() || has > 1) {
+                    return std::nullopt;
+                }
+                if (has) {
+                    FormRef read;
+                    if (!readFormRef(r, read)) {
+                        return std::nullopt;
+                    }
+                    *ref = read;
+                }
+            }
+            x.pellets = r.u8();
+            if (!r.ok() || x.pellets == 0) {
+                return std::nullopt;
             }
             if (r.remaining() != 0) {
                 return std::nullopt;

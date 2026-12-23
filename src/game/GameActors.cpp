@@ -1,5 +1,6 @@
 #include "GameActors.h"
 
+#include <algorithm>
 #include <format>
 
 #include "core/game/Console.h"
@@ -118,6 +119,52 @@ namespace fo4vrmp::actors
             return true;
         }
         return actor->NotifyAnimationGraphImpl(walk.moving() ? MOVE_START : MOVE_STOP);
+    }
+
+    RE::BGSSoundDescriptorForm* attackTailOf(RE::Actor* actor)
+    {
+        const auto process = actor ? actor->currentProcess : nullptr;
+        const auto middleHigh = process ? process->middleHigh : nullptr;
+        if (!middleHigh) {
+            return nullptr;
+        }
+        for (const auto& item : middleHigh->equippedItems) {
+            if (!item.item.object || item.item.object->GetFormType() != RE::ENUM_FORM_ID::kWEAP || !item.data) {
+                continue;
+            }
+            const auto data = static_cast<const RE::EquippedWeaponData*>(item.data.get());
+            if (data->attackSoundData && data->attackSoundData->exteriorTail) {
+                return data->attackSoundData->exteriorTail;
+            }
+        }
+        return nullptr;
+    }
+
+    RE::BGSProjectile* projectileOf(RE::Actor* actor, int& pellets)
+    {
+        pellets = 1;
+        if (!actor) {
+            return nullptr;
+        }
+        const auto current = actor->GetCurrentWeapon(RE::BGSEquipIndex{ 0 });
+        const auto weapon = current.object ? current.object->As<RE::TESObjectWEAP>() : nullptr;
+        if (!weapon) {
+            return nullptr;
+        }
+        // the instance's (its mods'), else the base record's
+        const auto from = [&](const auto& data) -> RE::BGSProjectile* {
+            if (data.rangedData) {
+                pellets = (std::max)(1, static_cast<int>(data.rangedData->numProjectiles));
+                if (data.rangedData->overrideProjectile) {
+                    return data.rangedData->overrideProjectile;
+                }
+            }
+            return data.ammo ? data.ammo->data.projectile : nullptr;
+        };
+        if (const auto instance = static_cast<RE::TESObjectWEAP::InstanceData*>(current.instanceData.get())) {
+            return from(*instance);
+        }
+        return from(weapon->weaponData);
     }
 
     RE::BGSSoundDescriptorForm* attackSoundOf(RE::Actor* actor)

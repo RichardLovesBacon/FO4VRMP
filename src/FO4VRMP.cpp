@@ -723,7 +723,9 @@ namespace fo4vrmp
                 player.gear.applyRemote(*fired, player.avatar.getActor());
                 // the shot is drawn as late as their character moves, and only where they are in the same place
                 if (fired->muzzle && g_config.showShots && player.lastPose && _localSpaceId && player.lastPose->spaceId == *_localSpaceId) {
-                    _overlay.addShot(*fired->muzzle, now + static_cast<std::uint64_t>((std::max)(0, _link.smoothingDelayMs)));
+                    _overlay.addShot(*fired->muzzle,
+                        now + static_cast<std::uint64_t>((std::max)(0, _link.smoothingDelayMs)),
+                        GearSync::shotLook(*fired, player.avatar.getActor()));
                 }
             }
         } else if (const auto* xp = std::get_if<net::PlayerXP>(&event)) {

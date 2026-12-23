@@ -3,6 +3,7 @@
 #include <optional>
 #include <unordered_set>
 
+#include "game/PlayerOverlay.h"
 #include "net/Session.h"
 
 namespace fo4vrmp
@@ -28,6 +29,9 @@ namespace fo4vrmp
 
         void applyRemote(const net::PlayerGear& gear);
         void applyRemote(const net::PlayerFired& fired, RE::Actor* avatar);
+
+        // How the other player's shot looks, from the projectile they fired (else the one `avatar`'s weapon fires)
+        static PlayerOverlay::ShotLook shotLook(const net::PlayerFired& fired, RE::Actor* avatar);
 
         // Send everything again, as to a new link
         void resend();
@@ -57,6 +61,8 @@ namespace fo4vrmp
         // last 30 s
         int _drawMismatches = 0;
         int _shotsHeard = 0;
+        int _tailsPlayed = 0;
+        bool _shotKindLogged = false;
         bool _noLocalSoundLogged = false;
         bool _noRemoteSoundLogged = false;
         std::uint64_t _nextSummaryMs = 0;

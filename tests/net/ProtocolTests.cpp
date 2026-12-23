@@ -240,7 +240,7 @@ TEST_CASE("Protocol: damaged world packets are dropped")
 
 TEST_CASE("Protocol: version 13 adds more players, the objects held by hand and hits on objects to version 10")
 {
-    REQUIRE(PROTOCOL_VERSION == 15);
+    REQUIRE(PROTOCOL_VERSION == 16);
 }
 
 TEST_CASE("Protocol: a hit on an object survives encode and decode exactly")
@@ -425,6 +425,9 @@ TEST_CASE("Protocol: gear and shots survive encode and decode")
     REQUIRE(std::get<PlayerFired>(*decodeBytes(encode(withSound))) == withSound);
     const PlayerFired withMuzzle{ 1, std::nullopt, Muzzle{ { 1.0f, 2.0f, 3.0f }, { 0.0f, 1.0f, 0.0f } } };
     REQUIRE(std::get<PlayerFired>(*decodeBytes(encode(withMuzzle))) == withMuzzle);
+    const PlayerFired shotgun{ 1, FormRef{ "Fallout4.esm", 0x1 }, std::nullopt, FormRef{ "Fallout4.esm", 0x2 }, FormRef{ "Fallout4.esm", 0x3 }, 8 };
+    REQUIRE(std::get<PlayerFired>(*decodeBytes(encode(shotgun))) == shotgun);
+    REQUIRE_FALSE(decodeBytes(encode(PlayerFired{ 1, std::nullopt, std::nullopt, std::nullopt, std::nullopt, 0 })));
     REQUIRE_FALSE(decodeBytes(encode(PlayerFired{ 1, std::nullopt, Muzzle{ { std::numeric_limits<float>::infinity(), 0.0f, 0.0f }, { 0.0f, 1.0f, 0.0f } } })));
     REQUIRE(std::get<PlayerXP>(*decodeBytes(encode(PlayerXP{ 25 }))) == PlayerXP{ 25 });
     REQUIRE_FALSE(decodeBytes(encode(PlayerXP{ 0 })));

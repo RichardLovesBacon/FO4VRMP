@@ -38,6 +38,11 @@ namespace fo4vrmp::actors
     // The sound `actor`'s weapon in hand makes when it fires: the one its sound keyword mapping gives (set up when the
     // weapon is drawn or first fires), else its instance's, else its base record's; null for none or no weapon
     RE::BGSSoundDescriptorForm* attackSoundOf(RE::Actor* actor);
+    // The far echo `actor`'s weapon in hand makes outdoors (its sound keyword mapping's exterior tail), or null
+    RE::BGSSoundDescriptorForm* attackTailOf(RE::Actor* actor);
+    // What `actor`'s weapon in hand fires (its instance's override, else its ammo's projectile), or null, and how
+    // many at once in `pellets`
+    RE::BGSProjectile* projectileOf(RE::Actor* actor, int& pellets);
 
     // Hides an actor, or shows it again
     void hide(const RE::Actor* actor);

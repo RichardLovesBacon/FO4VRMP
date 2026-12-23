@@ -1,5 +1,6 @@
 #include "GearSync.h"
 
+#include <algorithm>
 #include <format>
 
 #include "core/game/GameUtils.h"
@@ -131,8 +132,24 @@ namespace fo4vrmp
         if (weapon == _ammoWeapon && _ammoCount && count < *_ammoCount) {
             const auto shots = std::min<std::uint32_t>(*_ammoCount - count, 255);
             const auto sound = actors::attackSoundOf(player);
+            const auto tail = actors::attackTailOf(player);
+            int pellets = 1;
+            const auto projectile = actors::projectileOf(player, pellets);
             const auto muzzle = muzzleOf();
-            session.sendPlayerFired({ static_cast<std::uint8_t>(shots), sound ? forms::refOf(sound->GetFormID()) : std::nullopt, muzzle });
+            session.sendPlayerFired({ static_cast<std::uint8_t>(shots),
+                sound ? forms::refOf(sound->GetFormID()) : std::nullopt,
+                muzzle,
+                tail ? forms::refOf(tail->GetFormID()) : std::nullopt,
+                projectile ? forms::refOf(projectile->GetFormID()) : std::nullopt,
+                static_cast<std::uint8_t>(std::clamp(pellets, 1, 32)) });
+            if (!_shotKindLogged) {
+                _shotKindLogged = true;
+                logger::info("GearSync: your weapon's shot: sound {:08X}, far echo {}, projectile {}, {} at once",
+                    sound ? sound->GetFormID() : 0,
+                    tail ? std::format("{:08X}", tail->GetFormID()) : "none",
+                    projectile ? std::format("{:08X}", projectile->GetFormID()) : "none",
+                    pellets);
+            }
             if (!_muzzleLogged) {
                 _muzzleLogged = true;
                 // for checking the streak's way: it should be near where the head looks when aiming down the sights
@@ -247,10 +264,14 @@ namespace fo4vrmp
         if (nowMs >= _nextSummaryMs) {
             _nextSummaryMs = nowMs + 30000;
             if (_shotsHeard || _shotsSent) {
-                logger::info("GearSync: {} of your shots sent and {} of the other player's heard in the last 30 s", _shotsSent, _shotsHeard);
+                logger::info("GearSync: {} of your shots sent and {} of the other player's heard in the last 30 s, {} far echoes played",
+                    _shotsSent,
+                    _shotsHeard,
+                    _tailsPlayed);
             }
             _shotsHeard = 0;
             _shotsSent = 0;
+            _tailsPlayed = 0;
             if (_drawMismatches) {
                 logger::info("GearSync: the stand-in's weapon was {} when the other player's was {}, {} times in the last 30 s",
                     _remoteGear->weaponDrawn ? "away" : "out",
@@ -288,7 +309,51 @@ namespace fo4vrmp
         for (int i = 0; i < std::min<int>(fired.shots, 3); ++i) {
             game::callPapyrusMethod(sound, "Play", static_cast<RE::TESObjectREFR*>(avatar));
         }
+        // and outdoors the far echo, which carries much farther than the shot itself, as an NPC's does
+        const auto tailForm = fired.tail ? forms::lookup(*fired.tail) : nullptr;
+        auto tail = tailForm ? tailForm->As<RE::BGSSoundDescriptorForm>() : nullptr;
+        if (!tail) {
+            tail = actors::attackTailOf(avatar);
+        }
+        const auto cell = avatar->GetParentCell();
+        if (tail && (!cell || cell->IsExterior())) {
+            game::callPapyrusMethod(tail, "Play", static_cast<RE::TESObjectREFR*>(avatar));
+            ++_tailsPlayed;
+        }
         _shotsHeard += fired.shots;
+    }
+
+    PlayerOverlay::ShotLook GearSync::shotLook(const net::PlayerFired& fired, RE::Actor* avatar)
+    {
+        PlayerOverlay::ShotLook look;
+        look.pellets = fired.pellets;
+        const auto form = fired.projectile ? forms::lookup(*fired.projectile) : nullptr;
+        auto projectile = form ? form->As<RE::BGSProjectile>() : nullptr;
+        if (!projectile) {
+            int pellets = 1;
+            projectile = actors::projectileOf(avatar, pellets);
+        }
+        if (!projectile) {
+            return look;
+        }
+        const auto& data = projectile->data;
+        look.speed = data.speed;
+        if (data.range > 0.0f) {
+            look.range = std::clamp(data.range, 500.0f, 12000.0f);
+        }
+        if (data.muzzleFlashLight) {
+            const auto& c = data.muzzleFlashLight->data.color;
+            look.flash = { c.red, c.green, c.blue };
+        }
+        if (data.light) {
+            const auto& c = data.light->data.color;
+            look.bolt = { c.red, c.green, c.blue };
+            look.glows = true;
+        }
+        if (data.muzzleFlashDuration > 0.0f) {
+            look.flashMs = static_cast<std::uint64_t>(std::clamp(data.muzzleFlashDuration * 1000.0f, 30.0f, 150.0f));
+        }
+        return look;
     }
 
     void GearSync::clearRemote()
