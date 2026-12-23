@@ -276,7 +276,8 @@ namespace fo4vrmp
         int removed = 0;
         // the players' characters now are left out by forEachNearby
         actors::forEachNearby([&](RE::Actor* actor) {
-            if ((actor->GetFormID() >> 24) != 0xFF || actor->GetObjectReference() != base || actor->IsDisabled()) {
+            // only one whose body is loaded: one still loading is left to a later sweep
+            if ((actor->GetFormID() >> 24) != 0xFF || actor->GetObjectReference() != base || actor->IsDisabled() || !actor->Get3D()) {
                 return;
             }
             actors::remove(actor);

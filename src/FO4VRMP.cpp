@@ -157,7 +157,7 @@ namespace fo4vrmp
         actors::setStandIns({});
         _enemies.clear();
         _actors.forget();
-        _nextStraySweepMs = 0;
+        _straySweepAfterLoad = true;
         _world.clear();
         _destruct.clear();
         _building.clearQueue();
@@ -318,6 +318,10 @@ namespace fo4vrmp
         actors::setStandIns(standIns());
 
         // copies of a character left by an earlier link or a save made while linked: any that isn't a player's now
+        if (_straySweepAfterLoad) {
+            _straySweepAfterLoad = false;
+            _nextStraySweepMs = now + 15000;
+        }
         if (now >= _nextStraySweepMs) {
             _nextStraySweepMs = now + 5000;
             RemoteAvatar::removeStrays(settings);

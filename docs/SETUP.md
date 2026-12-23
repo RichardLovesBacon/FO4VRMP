@@ -149,8 +149,9 @@ smoothness for delay.
 
 Up to three players can join one host. Everyone joins the same host the same way (`sMode = "join"`, the host's
 address), everyone runs the same version of the mod, and each player picks a different `sPlayerName`: a game that
-joins with a name already taken is turned away ("a player in the game has your name"), and a fifth is told "the game
-is full".
+joins with the host's name is turned away ("the host has your name"), and a fifth is told "the game is full". A
+player who joins again under their own name (after a crash, say) takes the place of their old link at once, without
+waiting for it to time out.
 
 **You should see:** "<name> linked" for each player who joins, and each of them as their own character. When one
 leaves, only their character goes. The host still moves the enemies and other characters for everyone.

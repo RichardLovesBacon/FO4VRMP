@@ -20,6 +20,8 @@ namespace fo4vrmp::net
         // why the host turned a player away, as the data of its disconnect
         constexpr std::uint32_t REFUSED_FULL = 1;
         constexpr std::uint32_t REFUSED_NAME = 2;
+        // the player joined again from another game (as after a crash, before the old link timed out): the old link goes
+        constexpr std::uint32_t REPLACED = 3;
 
         // enet_initialize is process-wide: count the sessions using it
         int g_enetUsers = 0;
@@ -183,13 +185,17 @@ namespace fo4vrmp::net
                 if (player.hello) {
                     return;
                 }
-                bool nameTaken = hello->name == config.name;
-                for (PlayerId other = 1; other < MAX_PLAYERS; ++other) {
-                    nameTaken = nameTaken || (other != id && players[other].hello && players[other].name == hello->name);
-                }
-                if (nameTaken) {
+                if (hello->name == config.name) {
                     enet_peer_disconnect(from, REFUSED_NAME);
                     return;
+                }
+                // a player of that name already in: the same one, back after their game crashed or reloaded, whose old
+                // link hasn't timed out yet. The old link goes, and its game, if it still runs, stops coming back.
+                for (PlayerId other = 1; other < MAX_PLAYERS; ++other) {
+                    if (other != id && players[other].hello && players[other].name == hello->name) {
+                        enet_peer_disconnect(players[other].peer, REPLACED);
+                        dropPlayer(other, events, "joined again");
+                    }
                 }
                 player.hello = true;
                 player.name = hello->name;
@@ -305,10 +311,14 @@ namespace fo4vrmp::net
             if (event.peer != server.peer) {
                 return;
             }
-            if (event.data == REFUSED_FULL || event.data == REFUSED_NAME) {
+            if (event.data == REFUSED_FULL || event.data == REFUSED_NAME || event.data == REPLACED) {
                 stopRetrying = true;
-                events.push_back(
-                    { HOST_PLAYER, Refused{ event.data == REFUSED_FULL ? "the game is full" : "a player in the game has your name, '" + config.name + "': choose another" } });
+                const char* full = "the game is full";
+                const char* replaced = "you joined again from another game";
+                events.push_back({ HOST_PLAYER,
+                    Refused{ event.data == REFUSED_FULL ? full
+                             : event.data == REPLACED   ? replaced
+                                                        : "the host has your name, '" + config.name + "': choose another" } });
             }
             dropServer(events, "the link to the host was lost");
         }

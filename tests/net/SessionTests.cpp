@@ -277,7 +277,40 @@ TEST_CASE("Session: three players: the host relays each one's packets to the oth
     REQUIRE_FALSE(a.isConnected());
 }
 
-TEST_CASE("Session: a player with the name of one already in the game is turned away")
+TEST_CASE("Session: a player who joins again under their name takes the place of their old link")
+{
+    Session host;
+    Session old;
+    Session again;
+    std::string error;
+    const auto port = static_cast<std::uint16_t>(TEST_PORT + 5);
+    REQUIRE(host.start({ .mode = Session::Mode::Host, .port = port, .name = "Hosty" }, error));
+    REQUIRE(old.start({ .mode = Session::Mode::Join, .address = "127.0.0.1", .port = port, .name = "SJ" }, error));
+    Events hostEvents;
+    Events oldEvents;
+    Events againEvents;
+    const std::vector<std::pair<Session*, Events*>> all{ { &host, &hostEvents }, { &old, &oldEvents }, { &again, &againEvents } };
+    REQUIRE(pumpAll(all, [&] {
+        return old.isConnected();
+    }));
+    const auto oldId = old.self();
+
+    // the old game still holds its link, as one that crashed does until it times out
+    REQUIRE(again.start({ .mode = Session::Mode::Join, .address = "127.0.0.1", .port = port, .name = "SJ" }, error));
+    REQUIRE(pumpAll(all, [&] {
+        return again.isConnected() && find<Session::Refused>(oldEvents) != nullptr;
+    }));
+    REQUIRE(find<Session::Disconnected>(hostEvents, oldId)->reason == "joined again");
+    REQUIRE(host.otherPlayers() == 1);
+    REQUIRE_FALSE(old.isConnected());
+
+    // the old game doesn't come back to take its place again
+    REQUIRE_FALSE(pumpAll(all, [&] {
+        return !again.isConnected() || old.isConnected();
+    }));
+}
+
+TEST_CASE("Session: a player with the host's name is turned away")
 {
     Session host;
     Session twin;
