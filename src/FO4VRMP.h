@@ -85,6 +85,8 @@ namespace fo4vrmp
         RemotePlayer& remotePlayer(net::PlayerId player);
         RE::Actor* standInOf(net::PlayerId player) const;
         actors::StandIns standIns() const;
+        // The player is in the world, and it has settled since the last load or door
+        bool worldReady(std::uint64_t now) const;
         void updateOverlay(const std::optional<net::PoseFrame>& local, std::uint64_t nowMs);
         // Moves the player to the next other player in turn; false, with why, when it can't
         std::pair<bool, std::string> goToNextPlayer();
@@ -111,6 +113,11 @@ namespace fo4vrmp
         // a save just loaded: the first sweep waits for the world to settle (removing a character as the game and other
         // mods still set the cell up crashed Heisenberg)
         bool _straySweepAfterLoad = true;
+        // after a load, or a door to another place, the mod leaves the world alone until _settledAtMs
+        static constexpr std::uint64_t SETTLE_AFTER_LOAD_MS = 5000;
+        static constexpr std::uint64_t SETTLE_AFTER_DOOR_MS = 2000;
+        bool _settleAfterLoad = true;
+        std::uint64_t _settledAtMs = 0;
         // the player's place (PoseFrame::spaceId) as of the last frame, for what the network brings before this frame's
         std::optional<std::uint32_t> _localSpaceId;
         bool _lateHookInstalled = false;

@@ -122,7 +122,7 @@ namespace fo4vrmp
 
     void FO4VRMP::onAfterBoneTreeUpdate()
     {
-        if (game::isPlayerLoaded()) {
+        if (worldReady(nowMs())) {
             for (auto& [id, player] : _players) {
                 player.avatar.applyBones();
             }
@@ -158,6 +158,7 @@ namespace fo4vrmp
         _enemies.clear();
         _actors.forget();
         _straySweepAfterLoad = true;
+        _settleAfterLoad = true;
         _world.clear();
         _destruct.clear();
         _building.clearQueue();
@@ -196,8 +197,22 @@ namespace fo4vrmp
         }
 
         const auto local = readLocalPose();
-        _localSpaceId = local ? std::optional(local->spaceId) : std::nullopt;
+        // a load, or a door to another place: the world is left alone for a while (below)
+        const auto spaceId = local ? std::optional(local->spaceId) : std::nullopt;
+        if (_settleAfterLoad || (spaceId && _localSpaceId && *spaceId != *_localSpaceId)) {
+            _settledAtMs = now + (_settleAfterLoad ? SETTLE_AFTER_LOAD_MS : SETTLE_AFTER_DOOR_MS);
+            _settleAfterLoad = false;
+        }
+        _localSpaceId = spaceId;
         sendLocalPose(local, now);
+
+        // while the game and other mods still set the place up, no character is placed, moved or removed: placing the
+        // other player's character on the first frame after a load crashed Heisenberg. What comes in meanwhile waits in
+        // the pose buffers, or is the host's next state.
+        if (!worldReady(now)) {
+            _overlay.update(now, std::nullopt, {}, {}); // nothing of the last place stays drawn
+            return;
+        }
         if (_session.isConnected()) {
             _gear.updateLocal(_session, now);
             _talk.updateLocal(_session, now);
@@ -257,6 +272,11 @@ namespace fo4vrmp
                 player.avatar.applyBones();
             }
         }
+    }
+
+    bool FO4VRMP::worldReady(const std::uint64_t now) const
+    {
+        return game::isPlayerLoaded() && !_settleAfterLoad && now >= _settledAtMs;
     }
 
     auto FO4VRMP::remotePlayer(const net::PlayerId player) -> RemotePlayer&
@@ -601,29 +621,29 @@ namespace fo4vrmp
         if (const auto* pose = std::get_if<net::Session::PoseReceived>(&event)) {
             player.poses.push(pose->frame, now);
         } else if (const auto* damage = std::get_if<net::ActorDamage>(&event)) {
-            if (g_config.shareEnemies && game::isPlayerLoaded()) {
+            if (g_config.shareEnemies && worldReady(now)) {
                 _enemies.applyRemote(*damage, now);
             }
         } else if (const auto* killed = std::get_if<net::ActorKilled>(&event)) {
-            if (g_config.shareEnemies && game::isPlayerLoaded()) {
+            if (g_config.shareEnemies && worldReady(now)) {
                 _enemies.applyRemote(*killed);
             }
         } else if (const auto* states = std::get_if<net::ActorStates>(&event)) {
-            if (g_config.shareEnemies && game::isPlayerLoaded() && _link.mode == Mode::Join && fromHost) {
+            if (g_config.shareEnemies && worldReady(now) && _link.mode == Mode::Join && fromHost) {
                 _actors.applyRemote(*states, now);
             }
         } else if (const auto* spawned = std::get_if<net::ActorSpawned>(&event)) {
-            if (g_config.shareEnemies && game::isPlayerLoaded() && _link.mode == Mode::Join && fromHost) {
+            if (g_config.shareEnemies && worldReady(now) && _link.mode == Mode::Join && fromHost) {
                 _actors.applyRemote(*spawned, _localSpaceId);
             }
         } else if (const auto* hurt = std::get_if<net::PlayerDamage>(&event)) {
-            if (g_config.shareEnemies && game::isPlayerLoaded() && _link.mode == Mode::Join && fromHost) {
+            if (g_config.shareEnemies && worldReady(now) && _link.mode == Mode::Join && fromHost) {
                 ActorSync::applyRemote(*hurt);
             }
         } else if (const auto* gear = std::get_if<net::PlayerGear>(&event)) {
             player.gear.applyRemote(*gear);
         } else if (const auto* fired = std::get_if<net::PlayerFired>(&event)) {
-            if (game::isPlayerLoaded()) {
+            if (worldReady(now)) {
                 player.gear.applyRemote(*fired, player.avatar.getActor());
                 // the shot is drawn as late as their character moves, and only where they are in the same place
                 if (fired->muzzle && g_config.showShots && player.lastPose && _localSpaceId && player.lastPose->spaceId == *_localSpaceId) {
@@ -631,26 +651,26 @@ namespace fo4vrmp
                 }
             }
         } else if (const auto* xp = std::get_if<net::PlayerXP>(&event)) {
-            if (g_config.shareXp && game::isPlayerLoaded()) {
+            if (g_config.shareXp && worldReady(now)) {
                 _xp.applyRemote(*xp, player.name, now);
             }
         } else if (const auto* talking = std::get_if<net::PlayerTalking>(&event)) {
-            if (game::isPlayerLoaded()) {
+            if (worldReady(now)) {
                 _talk.applyRemote(from, *talking, player.name);
             }
         } else if (const auto* built = std::get_if<net::BuildPlaced>(&event)) {
-            if (g_config.shareBuilding && game::isPlayerLoaded()) {
+            if (g_config.shareBuilding && worldReady(now)) {
                 _building.applyRemote(*built);
             }
         } else if (const auto* moved = std::get_if<net::BuildMoved>(&event)) {
-            if (g_config.shareBuilding && game::isPlayerLoaded()) {
+            if (g_config.shareBuilding && worldReady(now)) {
                 _building.applyRemote(*moved);
             }
         } else if (const auto* scrapped = std::get_if<net::BuildRemoved>(&event)) {
-            if (g_config.shareBuilding && game::isPlayerLoaded()) {
+            if (g_config.shareBuilding && worldReady(now)) {
                 _building.applyRemote(*scrapped);
             }
-        } else if (g_config.shareWorld && game::isPlayerLoaded()) {
+        } else if (g_config.shareWorld && worldReady(now)) {
             applyWorldEvent(from, event, now);
         }
     }
