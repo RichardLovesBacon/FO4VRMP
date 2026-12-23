@@ -28,6 +28,7 @@ namespace fo4vrmp
                 game::console::executeCommand(std::format("{:08X}.RemoveFromFaction {:X}", id, PLAYER_FACTION_FORM_ID));
             }
         }
+
         // health the character is given on top of its own, so a burst of fire doesn't kill it before the health it
         // loses is given back (the host sends that loss to the other player, whose health it is)
         constexpr int EXTRA_HEALTH = 10000;
