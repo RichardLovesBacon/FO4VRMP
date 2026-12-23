@@ -164,8 +164,8 @@ TEST_CASE("Session: host and join link up, trade names and poses, and see the ot
     host.sendQuestStage({ { "Fallout4.esm", 0x0001EDAE }, 30 });
     host.sendPlayerDied();
     REQUIRE(pumpUntil(host, join, hostEvents, joinEvents, [&] {
-        return find<WorldClock>(joinEvents) != nullptr && find<ObjectHit>(joinEvents) != nullptr && find<PlayerXP>(joinEvents) != nullptr && find<QuestStage>(joinEvents) != nullptr &&
-            find<PlayerDied>(joinEvents) != nullptr;
+        return find<WorldClock>(joinEvents) != nullptr && find<ObjectHit>(joinEvents) != nullptr && find<PlayerXP>(joinEvents) != nullptr &&
+               find<QuestStage>(joinEvents) != nullptr && find<PlayerDied>(joinEvents) != nullptr;
     }));
     REQUIRE(*find<ObjectHit>(joinEvents) == hit);
     REQUIRE(*find<PlayerXP>(joinEvents) == PlayerXP{ 12 });

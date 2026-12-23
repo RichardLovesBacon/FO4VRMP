@@ -14,11 +14,12 @@ namespace RE
     class TESQuestStageEvent
     {
     public:
-        void*         callback;     // 00, a BSTSmartPointer<REFREventCallbacks::IEventCallback>
-        TESFormID     questFormID;  // 08
-        std::uint16_t stageID;      // 0C
-        std::uint8_t  itemID;       // 0E
+        void* callback; // 00, a BSTSmartPointer<REFREventCallbacks::IEventCallback>
+        TESFormID questFormID; // 08
+        std::uint16_t stageID; // 0C
+        std::uint8_t itemID; // 0E
     };
+
     static_assert(sizeof(TESQuestStageEvent) == 0x10);
 }
 

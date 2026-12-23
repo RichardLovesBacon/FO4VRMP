@@ -426,7 +426,9 @@ namespace fo4vrmp
         if (_goBackUntilMs == 0) {
             _goBackUntilMs = nowMs + 30000;
         }
-        const bool known = std::ranges::any_of(_players, [](const auto& entry) { return entry.first != MIRROR_PLAYER && entry.second.lastPose.has_value(); });
+        const bool known = std::ranges::any_of(_players, [](const auto& entry) {
+            return entry.first != MIRROR_PLAYER && entry.second.lastPose.has_value();
+        });
         if (known) {
             _goBackAfterLoad = false;
             _goToNext = 0;

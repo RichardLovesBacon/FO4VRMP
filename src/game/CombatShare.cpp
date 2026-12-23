@@ -81,14 +81,14 @@ namespace fo4vrmp
         if (nowMs >= _nextSummaryMs) {
             _nextSummaryMs = nowMs + 30000;
             if (_turned || _started) {
-                logger::info("CombatShare: in the last 30 s: {} enemies fighting you turned on another player's nearer character, {} started on one",
-                    _turned,
-                    _started);
+                logger::info("CombatShare: in the last 30 s: {} enemies fighting you turned on another player's nearer character, {} started on one", _turned, _started);
             }
             _turned = 0;
             _started = 0;
             // enemies long gone aren't kept
-            std::erase_if(_setAtMs, [&](const auto& entry) { return nowMs - entry.second > 60000; });
+            std::erase_if(_setAtMs, [&](const auto& entry) {
+                return nowMs - entry.second > 60000;
+            });
         }
     }
 
