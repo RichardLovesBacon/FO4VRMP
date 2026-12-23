@@ -68,7 +68,7 @@ namespace fo4vrmp::net
         // actors (ActorStates, ActorSpawned) and the hurt our character there took (PlayerDamage)
         using Event = std::variant<Connected, Disconnected, PoseReceived, VersionMismatch, Refused, ActorDamage, ActorKilled, RefPickedUp, ContainerItems, RefActivated,
             RefUnlocked, ActorStates, ActorSpawned, PlayerDamage, BuildPlaced, BuildMoved, BuildRemoved, PlayerGear, PlayerFired, ItemDropped, WorldClock, PlayerTalking, RefMoved,
-            HeldObjects, ObjectHit, PlayerXP, QuestStage, PlayerDied>;
+            HeldObjects, ObjectHit, PlayerXP, QuestStage, PlayerDied, PluginList>;
 
         // An event and the player it is about or came from
         struct Received
@@ -126,6 +126,7 @@ namespace fo4vrmp::net
         void sendPlayerXP(const PlayerXP& xp);
         void sendQuestStage(const QuestStage& stage);
         void sendPlayerDied();
+        void sendPluginList(const PluginList& list);
 
         bool isRunning() const;
         // In a game with at least one other player: the host has a player who said hello, a player who joined was

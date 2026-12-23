@@ -292,7 +292,7 @@ Both of you rebuild first: this version speaks protocol 14.
 
 ### Step 6f: fights, quests, dying, saves
 
-Both of you rebuild first: this version speaks protocol 16.
+All of you rebuild first: this version speaks protocol 17.
 
 1. Fight something together, the joining player nearer to it: the enemies should go for them too, not only for the
    host. The host's log says every 30 seconds how many enemies were turned ("CombatShare: ...").
@@ -309,6 +309,10 @@ Both of you rebuild first: this version speaks protocol 16.
    shotgun several streaks, a pistol a faint tracer.
 6. Talk to someone: the log lists who says what ("SpeechWatch: ..."). Nothing is shared yet; the lines are for the next
    step.
+7. On linking, each game sends the list of plugins it has loaded. With the same mods on both PCs the log says
+   "Plugins: <name>'s game has the same N plugins". If not, a message says what one of you lacks ("Ralex lacks your
+   ccBGSFO4116.esl"), and the log lists them all. What comes from a missing plugin (its enemies, items, places) can be
+   missing or out of step; a plugin that only changes looks (textures, lighting) is fine to differ.
 
 `bShareQuests` and `bReturnAfterDeath` turn the quest and death parts off.
 

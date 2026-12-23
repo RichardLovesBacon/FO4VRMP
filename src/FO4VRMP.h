@@ -16,6 +16,7 @@
 #include "game/GearSync.h"
 #include "game/HeisenbergSync.h"
 #include "game/PlayerOverlay.h"
+#include "game/PluginCheck.h"
 #include "game/QuestSync.h"
 #include "game/RemoteAvatar.h"
 #include "game/SpeechWatch.h"
@@ -108,6 +109,7 @@ namespace fo4vrmp
         TalkSync _talk;
         SpeechWatch _speech;
         QuestSync _quests;
+        PluginCheck _plugins;
         CombatShare _combat; // the host's: enemies fight the other players' characters too
         // this player died while linked: told the others, and once the save loads, goes back to them
         bool _diedSent = false;

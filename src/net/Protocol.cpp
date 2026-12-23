@@ -423,6 +423,15 @@ namespace fo4vrmp::net
                     w.u16(p.stage);
                 } else if constexpr (std::is_same_v<T, PlayerDied>) {
                     writeHeader(w, PacketType::PlayerDied);
+                } else if constexpr (std::is_same_v<T, PluginList>) {
+                    writeHeader(w, PacketType::PluginList);
+                    const std::size_t count = std::min(p.plugins.size(), MAX_PLUGINS);
+                    w.u16(static_cast<std::uint16_t>(count));
+                    for (std::size_t i = 0; i < count; ++i) {
+                        const std::size_t size = std::min(p.plugins[i].size(), MAX_PLUGIN_LENGTH);
+                        w.u8(static_cast<std::uint8_t>(size));
+                        w.bytes(p.plugins[i].data(), size);
+                    }
                 } else {
                     static_assert(std::is_same_v<T, Bye>);
                     writeHeader(w, PacketType::Bye);
@@ -786,6 +795,29 @@ namespace fo4vrmp::net
                 return std::nullopt;
             }
             return PlayerDied{};
+        }
+        case PacketType::PluginList: {
+            const std::size_t count = r.u16();
+            if (!r.ok() || count > MAX_PLUGINS) {
+                return std::nullopt;
+            }
+            PluginList list;
+            list.plugins.reserve(count);
+            for (std::size_t i = 0; i < count; ++i) {
+                const std::size_t size = r.u8();
+                if (size == 0) {
+                    return std::nullopt;
+                }
+                const std::string name = r.string(size);
+                if (!r.ok()) {
+                    return std::nullopt;
+                }
+                list.plugins.push_back(name);
+            }
+            if (r.remaining() != 0) {
+                return std::nullopt;
+            }
+            return list;
         }
         case PacketType::Welcome: {
             Welcome x;

@@ -61,6 +61,7 @@ Behavior in the game is tested by hand, in the game.
 | **Convert** | [src/game/Convert.h](src/game/Convert.h) | Game types to pose types; NiMatrix3 is stored transposed from the column-vector form the pose types use |
 | **PlayerOverlay** | [src/game/PlayerOverlay.h](src/game/PlayerOverlay.h) | The other players' shots (flash and streak), name tags and markers, drawn with the framework's overlay layers |
 | **XpSync** | [src/game/XpSync.h](src/game/XpSync.h) | Kill XP: the player's kills from the death events, their XP measured by `net::XpMeter`, given to the others with RewardPlayerXP |
+| **PluginCheck** | [src/game/PluginCheck.h](src/game/PluginCheck.h) | Each game sends its loaded plugins on linking (PluginList); differences are logged and shown, once per player |
 | **QuestSync** | [src/game/QuestSync.h](src/game/QuestSync.h) | Quest stages from the quest stage events, sent for Pip-Boy quests and set (console SetStage) where the quest runs and is behind |
 | **CombatShare** | [src/game/CombatShare.h](src/game/CombatShare.h) | The host's enemies set on the other players' characters (Papyrus StartCombat), as those aren't in the player's faction |
 | **SpeechWatch** | [src/game/SpeechWatch.h](src/game/SpeechWatch.h) | Logs who speaks which line (topic info events): the first step to shared dialogue |

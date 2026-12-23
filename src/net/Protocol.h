@@ -19,9 +19,10 @@
 namespace fo4vrmp::net
 {
     inline constexpr std::uint32_t PROTOCOL_MAGIC = 0x504D5646; // "FVMP" read as little-endian
-    inline constexpr std::uint8_t PROTOCOL_VERSION = 16;
+    inline constexpr std::uint8_t PROTOCOL_VERSION = 17;
     inline constexpr std::size_t MAX_NAME_LENGTH = 32;
     inline constexpr std::size_t MAX_PLUGIN_LENGTH = 255;
+    inline constexpr std::size_t MAX_PLUGINS = 4096; // the most plugin names one PluginList carries
     inline constexpr std::size_t MAX_ACTOR_STATES = 32; // per packet: about 1.3 KB, under one UDP datagram
     inline constexpr std::size_t MAX_GEAR_ITEMS = 40;
 
@@ -61,6 +62,7 @@ namespace fo4vrmp::net
         PlayerXP = 27, // reliable: XP the sender's player got for a kill, for the others to get too
         QuestStage = 28, // reliable: a quest of the sender's game reached a stage
         PlayerDied = 29, // reliable: the sender's player died
+        PluginList = 30, // reliable, on linking: the plugins the sender's game has loaded, for the others to compare
     };
 
     struct Hello
@@ -324,6 +326,15 @@ namespace fo4vrmp::net
         friend bool operator==(const PlayerDied&, const PlayerDied&) = default;
     };
 
+    // The plugins (.esm, .esp, .esl) the sender's game has loaded: forms are named by plugin, so a plugin one game
+    // lacks leaves what comes from it unsynced
+    struct PluginList
+    {
+        std::vector<std::string> plugins; // each cut to MAX_PLUGIN_LENGTH bytes, at most MAX_PLUGINS of them
+
+        friend bool operator==(const PluginList&, const PluginList&) = default;
+    };
+
     // The sender's player dropped `count` of `base` on the ground at `pos`: `item` is the new reference's name there
     // (madeBy), which picking it up names
     struct ItemDropped
@@ -422,7 +433,7 @@ namespace fo4vrmp::net
 
     using Packet = std::variant<Hello, PoseFrame, Bye, ActorDamage, ActorKilled, RefPickedUp, ContainerItems, RefActivated, RefUnlocked, ActorStates, ActorSpawned, PlayerDamage,
         BuildPlaced, BuildMoved, BuildRemoved, PlayerGear, PlayerFired, ItemDropped, WorldClock, PlayerTalking, RefMoved, HeldObjects, ObjectHit, Welcome, PlayerJoined, PlayerLeft,
-        PlayerXP, QuestStage, PlayerDied>;
+        PlayerXP, QuestStage, PlayerDied, PluginList>;
 
     // `from` is the player it comes from, written in the header of every packet but a Hello
     std::vector<std::uint8_t> encode(const Packet& packet, PlayerId from = HOST_PLAYER);

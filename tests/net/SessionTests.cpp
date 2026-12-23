@@ -179,6 +179,12 @@ TEST_CASE("Session: host and join link up, trade names and poses, and see the ot
     }));
     REQUIRE(*find<PlayerTalking>(hostEvents) == talking);
 
+    host.sendPluginList({ { "Fallout4.esm", "DLCRobot.esm" } });
+    REQUIRE(pumpUntil(host, join, hostEvents, joinEvents, [&] {
+        return find<PluginList>(joinEvents) != nullptr;
+    }));
+    REQUIRE(*find<PluginList>(joinEvents) == PluginList{ { "Fallout4.esm", "DLCRobot.esm" } });
+
     join.stop();
     REQUIRE_FALSE(join.isRunning());
     REQUIRE(pumpUntil(host, join, hostEvents, joinEvents, [&] {

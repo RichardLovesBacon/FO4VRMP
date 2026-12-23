@@ -142,6 +142,7 @@ namespace fo4vrmp
         _talk.init();
         _speech.registerSink();
         _quests.registerSink();
+        _plugins.dataLoaded();
         _hands.init();
         if (g_config.shareBuilding) {
             _building.registerSinks();
@@ -202,6 +203,7 @@ namespace fo4vrmp
         // the link runs at the main menu and during loads too, so it isn't dropped by a load screen
         applyConfig();
         handleNetworkEvents(now);
+        _plugins.update(_session);
 
         if (!game::isPlayerLoaded()) {
             return;
@@ -517,6 +519,7 @@ namespace fo4vrmp
         _players.clear();
         actors::setStandIns({});
         _overlay.clear();
+        _plugins.clear();
         _gear.resend();
         _clock.clear();
         _talk.clear();
@@ -666,8 +669,9 @@ namespace fo4vrmp
             _world.clear();
         }
         remotePlayer(player).name = name;
-        // what this player wears and holds, for the new one
+        // what this player wears and holds, and the plugins this game has, for the new one
         _gear.resend();
+        _plugins.resend();
         logger::info("Link: '{}' linked (player {}), {} other players in the game", name, player, _session.otherPlayers());
         game::showNotification(std::format("FO4VR Multiplayer: {} linked", name));
     }
@@ -682,6 +686,7 @@ namespace fo4vrmp
         }
         _talk.forget(player);
         _hands.forget(player);
+        _plugins.forget(player);
         actors::setStandIns(standIns());
         logger::info("Link: {}: {}", name, reason);
         game::showNotification(std::format("FO4VR Multiplayer: {}: {}", name, reason));
@@ -735,6 +740,8 @@ namespace fo4vrmp
             if (g_config.shareQuests && game::isPlayerLoaded()) {
                 _quests.applyRemote(*stage, player.name);
             }
+        } else if (const auto* plugins = std::get_if<net::PluginList>(&event)) {
+            _plugins.applyRemote(from, *plugins, player.name);
         } else if (std::holds_alternative<net::PlayerDied>(event)) {
             logger::info("Link: {} died", player.name);
             game::showNotification(std::format("FO4VR Multiplayer: {} died", player.name));

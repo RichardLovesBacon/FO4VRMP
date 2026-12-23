@@ -240,7 +240,7 @@ TEST_CASE("Protocol: damaged world packets are dropped")
 
 TEST_CASE("Protocol: version 13 adds more players, the objects held by hand and hits on objects to version 10")
 {
-    REQUIRE(PROTOCOL_VERSION == 16);
+    REQUIRE(PROTOCOL_VERSION == 17);
 }
 
 TEST_CASE("Protocol: a hit on an object survives encode and decode exactly")
@@ -437,6 +437,15 @@ TEST_CASE("Protocol: gear and shots survive encode and decode")
     auto diedWithMore = encode(PlayerDied{});
     diedWithMore.push_back(0);
     REQUIRE_FALSE(decodeBytes(diedWithMore));
+
+    const PluginList plugins{ { "Fallout4.esm", "DLCCoast.esm", "FO4VRMP.esl" } };
+    REQUIRE(std::get<PluginList>(*decodeBytes(encode(plugins))) == plugins);
+    REQUIRE(std::get<PluginList>(*decodeBytes(encode(PluginList{}))).plugins.empty());
+    REQUIRE(std::get<PluginList>(*decodeBytes(encode(PluginList{ { std::string(MAX_PLUGIN_LENGTH + 9, 'p') } }))).plugins[0].size() == MAX_PLUGIN_LENGTH);
+    REQUIRE_FALSE(decodeBytes(encode(PluginList{ { "" } })));
+    auto pluginsWithMore = encode(plugins);
+    pluginsWithMore.push_back(0);
+    REQUIRE_FALSE(decodeBytes(pluginsWithMore));
 }
 
 TEST_CASE("Protocol: dropped items and the world clock survive encode and decode")

@@ -551,6 +551,11 @@ namespace fo4vrmp::net
         sendReliable(PlayerDied{});
     }
 
+    void Session::sendPluginList(const PluginList& list)
+    {
+        sendReliable(list);
+    }
+
     void Session::sendActorDamage(const ActorDamage& damage)
     {
         sendReliable(damage);
