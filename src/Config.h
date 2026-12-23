@@ -41,6 +41,9 @@ namespace fo4vrmp
         bool shareWorld = true;
         bool shareBuilding = true;
         bool shareXp = true;
+        bool shareQuests = true;
+        // after dying, go back to the other player once the save loads
+        bool returnAfterDeath = true;
         bool showShots = true;
         bool nameTags = true;
         bool playerMarkers = true;

@@ -21,6 +21,12 @@ namespace fo4vrmp::net
                 _out.push_back(v);
             }
 
+            void u16(std::uint16_t v)
+            {
+                _out.push_back(static_cast<std::uint8_t>(v));
+                _out.push_back(static_cast<std::uint8_t>(v >> 8));
+            }
+
             void u32(std::uint32_t v)
             {
                 for (int i = 0; i < 4; ++i) {
@@ -93,6 +99,16 @@ namespace fo4vrmp::net
                     return 0;
                 }
                 return _in[_pos++];
+            }
+
+            std::uint16_t u16()
+            {
+                if (!need(2)) {
+                    return 0;
+                }
+                const auto v = static_cast<std::uint16_t>(_in[_pos] | (_in[_pos + 1] << 8));
+                _pos += 2;
+                return v;
             }
 
             std::uint32_t u32()
@@ -392,6 +408,12 @@ namespace fo4vrmp::net
                 } else if constexpr (std::is_same_v<T, PlayerXP>) {
                     writeHeader(w, PacketType::PlayerXP);
                     w.u32(p.amount);
+                } else if constexpr (std::is_same_v<T, QuestStage>) {
+                    writeHeader(w, PacketType::QuestStage);
+                    writeFormRef(w, p.quest);
+                    w.u16(p.stage);
+                } else if constexpr (std::is_same_v<T, PlayerDied>) {
+                    writeHeader(w, PacketType::PlayerDied);
                 } else {
                     static_assert(std::is_same_v<T, Bye>);
                     writeHeader(w, PacketType::Bye);
@@ -721,6 +743,23 @@ namespace fo4vrmp::net
                 return std::nullopt;
             }
             return x;
+        }
+        case PacketType::QuestStage: {
+            QuestStage x;
+            if (!readFormRef(r, x.quest)) {
+                return std::nullopt;
+            }
+            x.stage = r.u16();
+            if (!r.ok() || r.remaining() != 0) {
+                return std::nullopt;
+            }
+            return x;
+        }
+        case PacketType::PlayerDied: {
+            if (r.remaining() != 0) {
+                return std::nullopt;
+            }
+            return PlayerDied{};
         }
         case PacketType::Welcome: {
             Welcome x;

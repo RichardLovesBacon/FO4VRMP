@@ -541,6 +541,16 @@ namespace fo4vrmp::net
         sendReliable(xp);
     }
 
+    void Session::sendQuestStage(const QuestStage& stage)
+    {
+        sendReliable(stage);
+    }
+
+    void Session::sendPlayerDied()
+    {
+        sendReliable(PlayerDied{});
+    }
+
     void Session::sendActorDamage(const ActorDamage& damage)
     {
         sendReliable(damage);

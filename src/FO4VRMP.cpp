@@ -1,5 +1,6 @@
 #include "FO4VRMP.h"
 
+#include <algorithm>
 #include <chrono>
 #include <cstring>
 #include <format>
@@ -140,6 +141,7 @@ namespace fo4vrmp
         _xp.registerSink();
         _talk.init();
         _speech.registerSink();
+        _quests.registerSink();
         _hands.init();
         if (g_config.shareBuilding) {
             _building.registerSinks();
@@ -169,7 +171,15 @@ namespace fo4vrmp
         _hands.clear();
         _xp.clear();
         _overlay.clear();
+        _quests.clear();
+        _combat.clear();
         _localSpaceId.reset();
+        // the save loaded after this player's death: back to the others once the world settles
+        if (_diedSent) {
+            _diedSent = false;
+            _goBackAfterLoad = g_config.returnAfterDeath;
+            _goBackUntilMs = 0;
+        }
     }
 
     void FO4VRMP::onGameSessionUnloading()
@@ -216,6 +226,7 @@ namespace fo4vrmp
             return;
         }
         if (_session.isConnected()) {
+            updateLife(now);
             _gear.updateLocal(_session, now);
             _talk.updateLocal(_session, now);
             // before the characters' places are sent, so the turn goes with them
@@ -229,9 +240,15 @@ namespace fo4vrmp
                 if (_localSpaceId) {
                     _actors.updateHost(_session, now, *_localSpaceId, standIns());
                 }
+                _combat.update(now, standIns());
             } else {
                 _actors.updateJoin(now, _localSpaceId);
             }
+        }
+        if (g_config.shareQuests && _session.isConnected()) {
+            _quests.update(_session, now);
+        } else {
+            _quests.clear();
         }
         if (g_config.shareXp && _session.isConnected()) {
             _xp.update(_session, now);
@@ -390,6 +407,61 @@ namespace fo4vrmp
                 }
             }
             return nullptr;
+        }
+    }
+
+    void FO4VRMP::updateLife(const std::uint64_t nowMs)
+    {
+        const auto player = game::getPlayer();
+        if (player && player->IsDead(false) && !_diedSent) {
+            _diedSent = true;
+            _goBackAfterLoad = false;
+            _session.sendPlayerDied();
+            logger::info("Link: you died: the other players are told");
+        }
+        if (!_goBackAfterLoad) {
+            return;
+        }
+        // after the load, as soon as another player's place is known; not for ever
+        if (_goBackUntilMs == 0) {
+            _goBackUntilMs = nowMs + 30000;
+        }
+        const bool known = std::ranges::any_of(_players, [](const auto& entry) { return entry.first != MIRROR_PLAYER && entry.second.lastPose.has_value(); });
+        if (known) {
+            _goBackAfterLoad = false;
+            _goToNext = 0;
+            const auto [done, message] = goToNextPlayer();
+            logger::info("Link: back after dying: {}", message);
+        } else if (nowMs >= _goBackUntilMs) {
+            _goBackAfterLoad = false;
+            logger::info("Link: back after dying: no other player's place came, so you stay where the save put you");
+        }
+    }
+
+    /**
+     * Before a save, the other players' characters and the host's actors' copies leave the world, and the actors the
+     * host drives are let go (no longer held): the save is as the world is without the mod. They come back on the
+     * next frames.
+     */
+    void FO4VRMP::onF4SEMessage(const F4SE::MessagingInterface::Message& msg)
+    {
+        if (msg.type != F4SE::MessagingInterface::kPreSaveGame) {
+            return;
+        }
+        int removed = 0;
+        for (auto& [id, player] : _players) {
+            if (player.avatar.isSpawned()) {
+                player.avatar.despawn();
+                ++removed;
+            }
+        }
+        actors::setStandIns({});
+        // the joining game's puppets and copies; the host's game has none
+        if (_link.mode == Mode::Join) {
+            _actors.release();
+        }
+        if (removed) {
+            logger::info("Save: took {} other players' characters out of the world for the save; they come back after it", removed);
         }
     }
 
@@ -656,6 +728,14 @@ namespace fo4vrmp
             if (g_config.shareXp && worldReady(now)) {
                 _xp.applyRemote(*xp, player.name, now);
             }
+        } else if (const auto* stage = std::get_if<net::QuestStage>(&event)) {
+            // a quest stage isn't about characters, so it doesn't wait for the world to settle
+            if (g_config.shareQuests && game::isPlayerLoaded()) {
+                _quests.applyRemote(*stage, player.name);
+            }
+        } else if (std::holds_alternative<net::PlayerDied>(event)) {
+            logger::info("Link: {} died", player.name);
+            game::showNotification(std::format("FO4VR Multiplayer: {} died", player.name));
         } else if (const auto* talking = std::get_if<net::PlayerTalking>(&event)) {
             if (worldReady(now)) {
                 _talk.applyRemote(from, *talking, player.name);

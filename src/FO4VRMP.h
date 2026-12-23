@@ -16,6 +16,8 @@
 #include "game/HeisenbergSync.h"
 #include "game/PlayerOverlay.h"
 #include "game/RemoteAvatar.h"
+#include "game/CombatShare.h"
+#include "game/QuestSync.h"
 #include "game/SpeechWatch.h"
 #include "game/TalkSync.h"
 #include "game/WorldSync.h"
@@ -43,6 +45,7 @@ namespace fo4vrmp
         virtual void onFrameUpdate() override;
         virtual void onCoSaveWrite(const game::CoSaveWriter& writer) override;
         virtual void onCoSaveRead(const game::CoSaveReader& reader) override;
+        virtual void onF4SEMessage(const F4SE::MessagingInterface::Message& msg) override;
 
     private:
         // the settings the running link was started with, to see when the config changes them
@@ -91,6 +94,8 @@ namespace fo4vrmp
         void updateOverlay(const std::optional<net::PoseFrame>& local, std::uint64_t nowMs);
         // Moves the player to the next other player in turn; false, with why, when it can't
         std::pair<bool, std::string> goToNextPlayer();
+        // Tells the others when this player dies, and after the save loads, takes them back to the others
+        void updateLife(std::uint64_t nowMs);
 
         net::Session _session;
         std::map<net::PlayerId, RemotePlayer> _players;
@@ -102,6 +107,12 @@ namespace fo4vrmp
         ClockSync _clock;
         TalkSync _talk;
         SpeechWatch _speech;
+        QuestSync _quests;
+        CombatShare _combat; // the host's: enemies fight the other players' characters too
+        // this player died while linked: told the others, and once the save loads, goes back to them
+        bool _diedSent = false;
+        bool _goBackAfterLoad = false;
+        std::uint64_t _goBackUntilMs = 0;
         HeisenbergSync _hands;
         DestructSync _destruct;
         XpSync _xp;

@@ -89,6 +89,8 @@ page of its in-game menu.
 | `bShareWorld` | `true` | Items picked up, containers, doors and picked locks change in both games |
 | `bShareBuilding` | `true` | Settlement building: what you build, move or scrap at a workshop changes in both games (read at game start) |
 | `bShareXP` | `true` | The XP for a kill goes to every player |
+| `bShareQuests` | `true` | A stage a Pip-Boy quest reaches is set in the other games, where that quest is running and behind |
+| `bReturnAfterDeath` | `true` | After you die and a save loads, you are taken back to the other player |
 | `bShowShots` | `true` | A flash and a streak for the other players' shots |
 | `bNameTags` | `true` | The other players' names over their heads |
 | `bPlayerMarkers` | `true` | Markers for the other players through walls and from afar (past 15 m) |

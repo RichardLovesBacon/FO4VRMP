@@ -19,7 +19,7 @@
 namespace fo4vrmp::net
 {
     inline constexpr std::uint32_t PROTOCOL_MAGIC = 0x504D5646; // "FVMP" read as little-endian
-    inline constexpr std::uint8_t PROTOCOL_VERSION = 14;
+    inline constexpr std::uint8_t PROTOCOL_VERSION = 15;
     inline constexpr std::size_t MAX_NAME_LENGTH = 32;
     inline constexpr std::size_t MAX_PLUGIN_LENGTH = 255;
     inline constexpr std::size_t MAX_ACTOR_STATES = 32; // per packet: about 1.3 KB, under one UDP datagram
@@ -59,6 +59,8 @@ namespace fo4vrmp::net
         PlayerJoined = 25, // reliable, from the host: another player is in the game (each one there on joining, then each new one)
         PlayerLeft = 26, // reliable, from the host: another player left
         PlayerXP = 27, // reliable: XP the sender's player got for a kill, for the others to get too
+        QuestStage = 28, // reliable: a quest of the sender's game reached a stage
+        PlayerDied = 29, // reliable: the sender's player died
     };
 
     struct Hello
@@ -302,6 +304,21 @@ namespace fo4vrmp::net
         friend bool operator==(const PlayerXP&, const PlayerXP&) = default;
     };
 
+    // A quest of the sender's game reached `stage`: the others' games are set to it too
+    struct QuestStage
+    {
+        FormRef quest;
+        std::uint16_t stage = 0;
+
+        friend bool operator==(const QuestStage&, const QuestStage&) = default;
+    };
+
+    // The sender's player died: their game is about to load a save
+    struct PlayerDied
+    {
+        friend bool operator==(const PlayerDied&, const PlayerDied&) = default;
+    };
+
     // The sender's player dropped `count` of `base` on the ground at `pos`: `item` is the new reference's name there
     // (madeBy), which picking it up names
     struct ItemDropped
@@ -400,7 +417,7 @@ namespace fo4vrmp::net
 
     using Packet = std::variant<Hello, PoseFrame, Bye, ActorDamage, ActorKilled, RefPickedUp, ContainerItems, RefActivated, RefUnlocked, ActorStates, ActorSpawned, PlayerDamage,
         BuildPlaced, BuildMoved, BuildRemoved, PlayerGear, PlayerFired, ItemDropped, WorldClock, PlayerTalking, RefMoved, HeldObjects, ObjectHit, Welcome, PlayerJoined, PlayerLeft,
-        PlayerXP>;
+        PlayerXP, QuestStage, PlayerDied>;
 
     // `from` is the player it comes from, written in the header of every packet but a Hello
     std::vector<std::uint8_t> encode(const Packet& packet, PlayerId from = HOST_PLAYER);

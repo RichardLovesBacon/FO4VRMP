@@ -281,6 +281,24 @@ Both of you rebuild first: this version speaks protocol 14.
 
 `bShareXP`, `bShowShots`, `bNameTags` and `bPlayerMarkers` turn each of these off.
 
+### Step 6f: fights, quests, dying, saves
+
+Both of you rebuild first: this version speaks protocol 15.
+
+1. Fight something together, the joining player nearer to it: the enemies should go for them too, not only for the
+   host. The host's log says every 30 seconds how many enemies were turned ("CombatShare: ...").
+2. Move a quest on (talk to the quest's character, reach its marker): the other game should show the quest update too,
+   with a "<name> moved '<quest>' on" message. The log has a "QuestSync:" line for each stage, sent or left alone and
+   why; send those lines if a quest didn't follow. Only quests both of you have running are moved on.
+3. One of you dies: the other gets a "<name> died" message. Once the dying player's save loads, they should be taken
+   back to the other player ("Link: back after dying" in their log).
+4. Save while the other player is beside you: the log says "Save: took 1 other players' characters out of the world",
+   and they come back at once. Loading that save later has no stray copy of them.
+5. Talk to someone: the log lists who says what ("SpeechWatch: ..."). Nothing is shared yet; the lines are for the next
+   step.
+
+`bShareQuests` and `bReturnAfterDeath` turn the quest and death parts off.
+
 ### Step 7: shared building
 
 At a settlement, one of you opens the workshop and builds something (a wall, a bed, a turret), moves something, then

@@ -240,6 +240,26 @@
         {
           "type": "switcher",
           "valueType": "bool",
+          "text": "Share quest progress",
+          "help": "A stage a quest in your Pip-Boy reaches is set in the other players' games, where that quest is running and hasn't got that far.",
+          "default": true,
+          "storage": {
+            "path": ["FO4VRMP", "bShareQuests"]
+          }
+        },
+        {
+          "type": "switcher",
+          "valueType": "bool",
+          "text": "Go back after dying",
+          "help": "After you die and the game loads a save, you are taken back to the other player.",
+          "default": true,
+          "storage": {
+            "path": ["FO4VRMP", "bReturnAfterDeath"]
+          }
+        },
+        {
+          "type": "switcher",
+          "valueType": "bool",
           "text": "Show their shots",
           "help": "A flash at the other players' guns and a streak where each shot went.",
           "default": true,
