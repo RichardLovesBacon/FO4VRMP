@@ -104,7 +104,7 @@ namespace fo4vrmp
             const net::Vec3 toViewer = normalized(viewer - head);
             const net::Vec3 side = normalized(cross({ 0.0f, 0.0f, 1.0f }, toViewer));
             // the marker keeps about the same size on screen however far it is
-            const float size = std::max(4.0f, distance * 0.012f);
+            const float size = (std::max)(4.0f, distance * 0.012f);
             const net::Vec3 center = head + net::Vec3{ 0.0f, 0.0f, NAME_ABOVE_HEAD + size };
             const net::Vec3 r = scaled(side, size * 0.6f);
             const net::Vec3 u{ 0.0f, 0.0f, size };
