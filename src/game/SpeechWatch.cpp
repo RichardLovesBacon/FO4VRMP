@@ -16,12 +16,13 @@ namespace RE
             kEnd = 1
         };
 
-        NiPointer<TESObjectREFR> speakerRef;  // 00
-        void*                    callback;    // 08, a BSTSmartPointer<REFREventCallbacks::IEventCallback>
-        TESFormID                topicInfoFormID;  // 10
-        EventType                eventType;   // 14
-        std::uint32_t            stage;       // 18
+        NiPointer<TESObjectREFR> speakerRef; // 00
+        void* callback; // 08, a BSTSmartPointer<REFREventCallbacks::IEventCallback>
+        TESFormID topicInfoFormID; // 10
+        EventType eventType; // 14
+        std::uint32_t stage; // 18
     };
+
     static_assert(sizeof(TESTopicInfoEvent) == 0x20);
 }
 
@@ -92,11 +93,7 @@ namespace fo4vrmp
             const auto form = line.speaker ? RE::TESForm::GetFormByID(line.speaker) : nullptr;
             const auto ref = form ? form->As<RE::TESObjectREFR>() : nullptr;
             const char* name = ref && _haveNames ? ref->GetDisplayFullName() : nullptr;
-            logger::info("SpeechWatch: {:08X} ({}){} says line {:08X}",
-                line.speaker,
-                name && *name ? name : "?",
-                standIn ? ", the other player's stand-in," : "",
-                line.info);
+            logger::info("SpeechWatch: {:08X} ({}){} says line {:08X}", line.speaker, name && *name ? name : "?", standIn ? ", the other player's stand-in," : "", line.info);
         }
         if (nowMs >= _nextSummaryMs) {
             _nextSummaryMs = nowMs + 30000;
