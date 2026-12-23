@@ -16,8 +16,18 @@ namespace fo4vrmp
 {
     namespace
     {
-        // Fallout4.esm's PlayerFaction: the character is in it, so what fights the player fights it too
+        // Fallout4.esm's PlayerFaction. The character is no longer put in it: a copy of the player's own base in the
+        // player's faction crashed Heisenberg as it was placed. One left in a save by an older version is taken out
+        // of it before it is removed.
         constexpr RE::TESFormID PLAYER_FACTION_FORM_ID = 0x0001C21C;
+
+        void leavePlayerFaction(const RE::TESFormID id)
+        {
+            const auto faction = RE::TESForm::GetFormByID(PLAYER_FACTION_FORM_ID);
+            if (faction && faction->GetFormType() == RE::ENUM_FORM_ID::kFACT) {
+                game::console::executeCommand(std::format("{:08X}.RemoveFromFaction {:X}", id, PLAYER_FACTION_FORM_ID));
+            }
+        }
         // health the character is given on top of its own, so a burst of fire doesn't kill it before the health it
         // loses is given back (the host sends that loss to the other player, whose health it is)
         constexpr int EXTRA_HEALTH = 10000;
@@ -186,10 +196,6 @@ namespace fo4vrmp
         actor->SetRestrained(true);
         const auto id = actor->GetFormID();
         game::console::executeCommand(std::format("{:08X}.ModAV Health {}", id, EXTRA_HEALTH));
-        const auto faction = RE::TESForm::GetFormByID(PLAYER_FACTION_FORM_ID);
-        if (faction && faction->GetFormType() == RE::ENUM_FORM_ID::kFACT) {
-            game::console::executeCommand(std::format("{:08X}.AddToFaction {:X} 0", id, PLAYER_FACTION_FORM_ID));
-        }
         _failedBase.reset();
         _boneTreeFound.reset();
         logger::info("RemoteAvatar: placed {:08X} at ({:.0f}, {:.0f}, {:.0f})", actor->GetFormID(), position.x, position.y, position.z);
@@ -257,6 +263,7 @@ namespace fo4vrmp
         if (const auto actor = getActor()) {
             logger::info("RemoteAvatar: removing {:08X}", actor->GetFormID());
             actor->SetRestrained(false);
+            leavePlayerFaction(actor->GetFormID());
             actors::remove(actor);
         }
         _handle.reset();
@@ -280,6 +287,7 @@ namespace fo4vrmp
             if ((actor->GetFormID() >> 24) != 0xFF || actor->GetObjectReference() != base || actor->IsDisabled() || !actor->Get3D()) {
                 return;
             }
+            leavePlayerFaction(actor->GetFormID());
             actors::remove(actor);
             ++removed;
         });
