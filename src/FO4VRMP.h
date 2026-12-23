@@ -16,6 +16,7 @@
 #include "game/HeisenbergSync.h"
 #include "game/PlayerOverlay.h"
 #include "game/RemoteAvatar.h"
+#include "game/SpeechWatch.h"
 #include "game/TalkSync.h"
 #include "game/WorldSync.h"
 #include "game/XpSync.h"
@@ -100,6 +101,7 @@ namespace fo4vrmp
         GearSync _gear; // this player's gear and shots, sent
         ClockSync _clock;
         TalkSync _talk;
+        SpeechWatch _speech;
         HeisenbergSync _hands;
         DestructSync _destruct;
         XpSync _xp;

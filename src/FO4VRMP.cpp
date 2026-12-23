@@ -139,6 +139,7 @@ namespace fo4vrmp
         _destruct.registerSink();
         _xp.registerSink();
         _talk.init();
+        _speech.registerSink();
         _hands.init();
         if (g_config.shareBuilding) {
             _building.registerSinks();
@@ -209,6 +210,7 @@ namespace fo4vrmp
         // while the game and other mods still set the place up, no character is placed, moved or removed: placing the
         // other player's character on the first frame after a load crashed Heisenberg. What comes in meanwhile waits in
         // the pose buffers, or is the host's next state.
+        _speech.update(now);
         if (!worldReady(now)) {
             _overlay.update(now, std::nullopt, {}, {}); // nothing of the last place stays drawn
             return;
