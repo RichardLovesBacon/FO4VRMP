@@ -6,7 +6,8 @@
 #include "net/Protocol.h"
 
 // Naming forms so both games agree: the plugin that made the form and its form ID within that plugin
-// (net::FormRef). Fallout 4 VR has no light plugins, so the top byte of a form ID is its plugin's load-order index.
+// (net::FormRef). The top byte of a form ID is its plugin's load-order index, or 0xFE for a light plugin (.esl), which
+// Fallout 4 VR loads with FalloutVRESL: then the next 12 bits are the plugin's light index.
 namespace fo4vrmp::forms
 {
     // The form's shared name; none for one the game made as it ran (form IDs FFxxxxxx), which the other game doesn't have

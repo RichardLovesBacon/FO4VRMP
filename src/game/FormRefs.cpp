@@ -11,7 +11,18 @@ namespace fo4vrmp::forms
             return std::nullopt;
         }
         const auto dataHandler = RE::TESDataHandler::GetSingleton();
-        const auto file = dataHandler ? dataHandler->LookupLoadedModByIndex(index) : nullptr;
+        if (!dataHandler) {
+            return std::nullopt;
+        }
+        // a light plugin's (.esl, loaded with FalloutVRESL): 0xFE, the plugin's light index, then 12 bits of its own
+        if (index == 0xFE) {
+            const auto light = dataHandler->LookupLoadedLightModByIndex(static_cast<std::uint16_t>((formId >> 12) & 0xFFF));
+            if (!light) {
+                return std::nullopt;
+            }
+            return net::FormRef{ std::string(light->GetFilename()), formId & 0x00000FFF };
+        }
+        const auto file = dataHandler->LookupLoadedModByIndex(index);
         if (!file) {
             return std::nullopt;
         }
