@@ -7,9 +7,9 @@
 
 #include "core/common/CallSiteHook.h"
 #include "core/devbench/DevBench.h"
-#include "core/modsconfig/ModsConfigFO4Api.h"
 #include "core/game/GameUtils.h"
 #include "core/game/PlayerNodes.h"
+#include "core/modsconfig/ModsConfigFO4Api.h"
 #include "game/CopiedRefs.h"
 #include "game/LocalPose.h"
 #include "game/SpawnedActors.h"
@@ -335,7 +335,9 @@ namespace fo4vrmp
                 }
             }
         }
-        _overlay.update(now, local ? std::optional(local->head.pos) : std::nullopt, tags,
+        _overlay.update(now,
+            local ? std::optional(local->head.pos) : std::nullopt,
+            tags,
             { .shots = g_config.showShots, .nameTags = g_config.nameTags, .markers = g_config.playerMarkers });
     }
 
@@ -395,7 +397,12 @@ namespace fo4vrmp
         const auto& to = target.lastPose->body.pos;
         const auto from = anchor->data.location;
         game::callPapyrusMethod(static_cast<RE::TESObjectREFR*>(player), "MoveTo", anchor, to.x - from.x, to.y - from.y, to.z - from.z + 10.0f, false);
-        logger::info("Go to: moving to {} at ({:.0f}, {:.0f}, {:.0f}) in {:08X}{}", target.name, to.x, to.y, to.z, target.lastPose->spaceId,
+        logger::info("Go to: moving to {} at ({:.0f}, {:.0f}, {:.0f}) in {:08X}{}",
+            target.name,
+            to.x,
+            to.y,
+            to.z,
+            target.lastPose->spaceId,
             here ? "" : std::format(", by {:08X}", anchor->GetFormID()));
         game::showNotification(std::format("FO4VR Multiplayer: going to {}", target.name));
         return { true, std::format("Going to {}: close the menu.", target.name) };

@@ -140,7 +140,15 @@ namespace fo4vrmp
                 const auto look = camera && camera->cameraRoot ? forwardOf(camera->cameraRoot.get()) : net::Vec3{};
                 if (muzzle) {
                     logger::info("GearSync: your first shot left the gun at ({:.0f}, {:.0f}, {:.0f}) going ({:.2f}, {:.2f}, {:.2f}); your head looks ({:.2f}, {:.2f}, {:.2f})",
-                        muzzle->pos.x, muzzle->pos.y, muzzle->pos.z, muzzle->dir.x, muzzle->dir.y, muzzle->dir.z, look.x, look.y, look.z);
+                        muzzle->pos.x,
+                        muzzle->pos.y,
+                        muzzle->pos.z,
+                        muzzle->dir.x,
+                        muzzle->dir.y,
+                        muzzle->dir.z,
+                        look.x,
+                        look.y,
+                        look.z);
                 } else {
                     logger::info("GearSync: your weapon's node wasn't found, so your shots are heard but not seen");
                 }

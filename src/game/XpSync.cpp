@@ -78,7 +78,11 @@ namespace fo4vrmp
             _nextSummaryMs = nowMs + 30000;
             if (_killsSeen || _sentXp || _gotXp) {
                 logger::info("XpSync: in the last 30 s: {} kills of yours, {} XP sent for them in {} reports, {} XP from other players' kills (your XP now {:.0f})",
-                    _killsSeen, _sentXp, _sent, _gotXp, *xp);
+                    _killsSeen,
+                    _sentXp,
+                    _sent,
+                    _gotXp,
+                    *xp);
             }
             _killsSeen = 0;
             _sent = 0;

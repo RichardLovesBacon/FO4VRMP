@@ -109,8 +109,10 @@ namespace fo4vrmp
             const net::Vec3 r = scaled(side, size * 0.6f);
             const net::Vec3 u{ 0.0f, 0.0f, size };
             frame.addQuad(at(center - u), at(center + r), at(center + u), at(center - r), render::Color::rgba(90, 200, 255, 200));
-            frame.addBillboardText(std::format("{}  {:.0f} m", name, distance / UNITS_PER_METER), at(center + u + net::Vec3{ 0.0f, 0.0f, size * 0.5f }),
-                render::Color::rgba(200, 235, 255), 1.6f);
+            frame.addBillboardText(std::format("{}  {:.0f} m", name, distance / UNITS_PER_METER),
+                at(center + u + net::Vec3{ 0.0f, 0.0f, size * 0.5f }),
+                render::Color::rgba(200, 235, 255),
+                1.6f);
         }
     }
 
@@ -124,7 +126,9 @@ namespace fo4vrmp
 
     void PlayerOverlay::update(const std::uint64_t nowMs, const std::optional<net::Vec3>& viewer, const std::vector<Tag>& tags, const Settings& settings)
     {
-        std::erase_if(_shots, [&](const Shot& shot) { return nowMs >= shot.startMs + STREAK_MS; });
+        std::erase_if(_shots, [&](const Shot& shot) {
+            return nowMs >= shot.startMs + STREAK_MS;
+        });
 
         render::PrimitiveDraw world;
         render::PrimitiveDraw markers;

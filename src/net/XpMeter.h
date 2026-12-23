@@ -24,6 +24,7 @@ namespace fo4vrmp::net
         };
 
         XpMeter() = default;
+
         explicit XpMeter(const Settings& settings)
             : _settings(settings)
         {}
