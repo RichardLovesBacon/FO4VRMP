@@ -63,6 +63,19 @@ bShareWorld = true
 # start after an update of the mod.
 bShareBuilding = true
 
+# Share XP for kills: the XP you get for killing something, the other players get too.
+bShareXP = true
+
+# Show the other players' shots: a flash at the gun and a streak where the shot went.
+bShowShots = true
+
+# Show each other player's name above their head.
+bNameTags = true
+
+# Mark where each other player is, through walls and from afar, with their name and how far they are.
+# Only for players in the same place as you (the same interior, or both outdoors).
+bPlayerMarkers = true
+
 
 [Debug]
 
@@ -125,4 +138,4 @@ bSceneDepthDiagnostics = false
 bVRUIShowFingerTip = false
 
 # Internal use for versioning
-iVersion = 1
+iVersion = 2

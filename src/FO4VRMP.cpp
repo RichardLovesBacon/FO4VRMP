@@ -7,6 +7,7 @@
 
 #include "core/common/CallSiteHook.h"
 #include "core/devbench/DevBench.h"
+#include "core/modsconfig/ModsConfigFO4Api.h"
 #include "core/game/GameUtils.h"
 #include "core/game/PlayerNodes.h"
 #include "game/CopiedRefs.h"
@@ -90,6 +91,14 @@ namespace fo4vrmp
                     { "avatars", { { "shown", state.avatarsShown }, { "bufferedPoses", state.bufferedPoses } } } };
             });
 
+        // Mods Config FO4 VR's quick launch: a button that takes the player to the others, one after another
+        mods_config::api::ModsConfigFO4Client::get().addQuickLaunch("goToPlayer",
+            { .text = "Go to a player", .help = "Takes you to another player in the game. Again, to the next one.", .buttonText = "Go" },
+            [this](const mods_config::api::Params&) {
+                auto [done, message] = goToNextPlayer();
+                return mods_config::api::FunctionResult{ .done = done, .message = std::move(message) };
+            });
+
         installLateHook();
         logger::info("FO4VRMP loaded");
     }
@@ -128,6 +137,7 @@ namespace fo4vrmp
         game::showNotification(std::format("FO4VR Multiplayer {} loaded", Version::NAME));
         _world.registerSinks();
         _destruct.registerSink();
+        _xp.registerSink();
         _talk.init();
         _hands.init();
         if (g_config.shareBuilding) {
@@ -155,6 +165,8 @@ namespace fo4vrmp
         _clock.clear();
         _talk.clear();
         _hands.clear();
+        _xp.clear();
+        _overlay.clear();
         _localSpaceId.reset();
     }
 
@@ -204,6 +216,11 @@ namespace fo4vrmp
                 _actors.updateJoin(now, _localSpaceId);
             }
         }
+        if (g_config.shareXp && _session.isConnected()) {
+            _xp.update(_session, now);
+        } else {
+            _xp.clear();
+        }
         if (g_config.shareBuilding && _session.isConnected()) {
             _building.update(_session);
         } else {
@@ -234,6 +251,7 @@ namespace fo4vrmp
         }
 
         updateAvatars(local, now);
+        updateOverlay(local, now);
         if (!_lateHookInstalled) {
             for (auto& [id, player] : _players) {
                 player.avatar.applyBones();
@@ -306,6 +324,83 @@ namespace fo4vrmp
         }
     }
 
+    // Each other player in the same place: their name over their head, or a marker from afar; and their shots
+    void FO4VRMP::updateOverlay(const std::optional<net::PoseFrame>& local, const std::uint64_t now)
+    {
+        std::vector<PlayerOverlay::Tag> tags;
+        if (local) {
+            for (const auto& [id, player] : _players) {
+                if (player.lastPose && player.lastPose->spaceId == local->spaceId && player.avatar.isSpawned()) {
+                    tags.push_back({ player.name, player.lastPose->head.pos });
+                }
+            }
+        }
+        _overlay.update(now, local ? std::optional(local->head.pos) : std::nullopt, tags,
+            { .shots = g_config.showShots, .nameTags = g_config.nameTags, .markers = g_config.playerMarkers });
+    }
+
+    namespace
+    {
+        // A reference in the place `spaceId` names (an interior cell, or a worldspace), to move the player to with an
+        // offset: none when the game doesn't have it, or has none of its references in memory
+        RE::TESObjectREFR* anchorIn(const std::uint32_t spaceId)
+        {
+            const auto form = RE::TESForm::GetFormByID(spaceId);
+            RE::TESObjectCELL* cell = nullptr;
+            if (form && form->GetFormType() == RE::ENUM_FORM_ID::kCELL) {
+                cell = form->As<RE::TESObjectCELL>();
+            } else if (form && form->GetFormType() == RE::ENUM_FORM_ID::kWRLD) {
+                const auto world = form->As<RE::TESWorldSpace>();
+                cell = world ? world->persistentCell : nullptr;
+            }
+            if (!cell) {
+                return nullptr;
+            }
+            for (const auto& ref : cell->references) {
+                if (ref && !ref->IsDeleted()) {
+                    return ref.get();
+                }
+            }
+            return nullptr;
+        }
+    }
+
+    std::pair<bool, std::string> FO4VRMP::goToNextPlayer()
+    {
+        if (!game::isPlayerLoaded()) {
+            return { false, "Load a game first." };
+        }
+        std::vector<net::PlayerId> others;
+        for (const auto& [id, player] : _players) {
+            if (id != MIRROR_PLAYER) {
+                others.push_back(id);
+            }
+        }
+        if (others.empty()) {
+            return { false, "No other player is linked." };
+        }
+        const auto& target = _players.at(others[_goToNext++ % others.size()]);
+        if (!target.lastPose) {
+            return { false, std::format("{} hasn't said where they are yet: try again in a moment.", target.name) };
+        }
+
+        const auto player = game::getPlayer();
+        const bool here = _localSpaceId && *_localSpaceId == target.lastPose->spaceId;
+        RE::TESObjectREFR* anchor = here ? player : anchorIn(target.lastPose->spaceId);
+        if (!anchor) {
+            logger::info("Go to: no way into {}'s place {:08X} was found in this game", target.name, target.lastPose->spaceId);
+            return { false, std::format("This game can't take you to where {} is: walk to the same area and try again.", target.name) };
+        }
+        // to their feet, a little above the ground: the game moves the two of you apart
+        const auto& to = target.lastPose->body.pos;
+        const auto from = anchor->data.location;
+        game::callPapyrusMethod(static_cast<RE::TESObjectREFR*>(player), "MoveTo", anchor, to.x - from.x, to.y - from.y, to.z - from.z + 10.0f, false);
+        logger::info("Go to: moving to {} at ({:.0f}, {:.0f}, {:.0f}) in {:08X}{}", target.name, to.x, to.y, to.z, target.lastPose->spaceId,
+            here ? "" : std::format(", by {:08X}", anchor->GetFormID()));
+        game::showNotification(std::format("FO4VR Multiplayer: going to {}", target.name));
+        return { true, std::format("Going to {}: close the menu.", target.name) };
+    }
+
     // The link is gone: the other players' characters and the actors the host drove go
     void FO4VRMP::dropLinkedWorld()
     {
@@ -314,6 +409,7 @@ namespace fo4vrmp
         }
         _players.clear();
         actors::setStandIns({});
+        _overlay.clear();
         _gear.resend();
         _clock.clear();
         _talk.clear();
@@ -518,6 +614,14 @@ namespace fo4vrmp
         } else if (const auto* fired = std::get_if<net::PlayerFired>(&event)) {
             if (game::isPlayerLoaded()) {
                 player.gear.applyRemote(*fired, player.avatar.getActor());
+                // the shot is drawn as late as their character moves, and only where they are in the same place
+                if (fired->muzzle && g_config.showShots && player.lastPose && _localSpaceId && player.lastPose->spaceId == *_localSpaceId) {
+                    _overlay.addShot(*fired->muzzle, now + static_cast<std::uint64_t>(std::max(0, _link.smoothingDelayMs)));
+                }
+            }
+        } else if (const auto* xp = std::get_if<net::PlayerXP>(&event)) {
+            if (g_config.shareXp && game::isPlayerLoaded()) {
+                _xp.applyRemote(*xp, player.name, now);
             }
         } else if (const auto* talking = std::get_if<net::PlayerTalking>(&event)) {
             if (game::isPlayerLoaded()) {

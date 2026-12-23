@@ -384,6 +384,14 @@ namespace fo4vrmp::net
                     if (p.sound) {
                         writeFormRef(w, *p.sound);
                     }
+                    w.u8(p.muzzle ? 1 : 0);
+                    if (p.muzzle) {
+                        w.vec3(p.muzzle->pos);
+                        w.vec3(p.muzzle->dir);
+                    }
+                } else if constexpr (std::is_same_v<T, PlayerXP>) {
+                    writeHeader(w, PacketType::PlayerXP);
+                    w.u32(p.amount);
                 } else {
                     static_assert(std::is_same_v<T, Bye>);
                     writeHeader(w, PacketType::Bye);
@@ -688,7 +696,28 @@ namespace fo4vrmp::net
                 }
                 x.sound = sound;
             }
+            const std::uint8_t hasMuzzle = r.u8();
+            if (!r.ok() || hasMuzzle > 1) {
+                return std::nullopt;
+            }
+            if (hasMuzzle) {
+                Muzzle m;
+                m.pos = r.vec3();
+                m.dir = r.vec3();
+                if (!r.ok() || !isFinite(m.pos) || !isFinite(m.dir)) {
+                    return std::nullopt;
+                }
+                x.muzzle = m;
+            }
             if (r.remaining() != 0) {
+                return std::nullopt;
+            }
+            return x;
+        }
+        case PacketType::PlayerXP: {
+            PlayerXP x;
+            x.amount = r.u32();
+            if (!r.ok() || r.remaining() != 0 || x.amount == 0) {
                 return std::nullopt;
             }
             return x;

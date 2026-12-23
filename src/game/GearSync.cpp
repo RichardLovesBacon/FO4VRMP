@@ -4,6 +4,7 @@
 
 #include "core/game/GameUtils.h"
 #include "core/game/PlayerNodes.h"
+#include "game/Convert.h"
 #include "game/FormRefs.h"
 #include "game/GameActors.h"
 
@@ -12,6 +13,27 @@ namespace fo4vrmp
     namespace
     {
         constexpr std::uint64_t GEAR_CHECK_MS = 300;
+
+        // A node's forward (its +Y, which a gun's barrel points along) in the world
+        net::Vec3 forwardOf(const RE::NiAVObject* node)
+        {
+            const auto& m = node->world.rotate;
+            return { m.entry[1][0], m.entry[1][1], m.entry[1][2] };
+        }
+
+        // Where the drawn weapon's shots leave it, and the way they go: its ProjectileNode, else the weapon itself
+        std::optional<net::Muzzle> muzzleOf()
+        {
+            const auto weapon = game::getWeaponNode();
+            if (!weapon) {
+                return std::nullopt;
+            }
+            const RE::NiAVObject* node = weapon;
+            if (const auto projectile = RE::NiNodeUtils::FindNode(weapon, "ProjectileNode")) {
+                node = projectile;
+            }
+            return net::Muzzle{ convert::toNet(node->world.translate), forwardOf(node) };
+        }
 
         // Calls `visit` for each item in `ref`'s inventory with its count and whether some of it is equipped
         template <class Visit>
@@ -109,7 +131,20 @@ namespace fo4vrmp
         if (weapon == _ammoWeapon && _ammoCount && count < *_ammoCount) {
             const auto shots = std::min<std::uint32_t>(*_ammoCount - count, 255);
             const auto sound = actors::attackSoundOf(player);
-            session.sendPlayerFired({ static_cast<std::uint8_t>(shots), sound ? forms::refOf(sound->GetFormID()) : std::nullopt });
+            const auto muzzle = muzzleOf();
+            session.sendPlayerFired({ static_cast<std::uint8_t>(shots), sound ? forms::refOf(sound->GetFormID()) : std::nullopt, muzzle });
+            if (!_muzzleLogged) {
+                _muzzleLogged = true;
+                // for checking the streak's way: it should be near where the head looks when aiming down the sights
+                const auto camera = game::getPlayerCamera();
+                const auto look = camera && camera->cameraRoot ? forwardOf(camera->cameraRoot.get()) : net::Vec3{};
+                if (muzzle) {
+                    logger::info("GearSync: your first shot left the gun at ({:.0f}, {:.0f}, {:.0f}) going ({:.2f}, {:.2f}, {:.2f}); your head looks ({:.2f}, {:.2f}, {:.2f})",
+                        muzzle->pos.x, muzzle->pos.y, muzzle->pos.z, muzzle->dir.x, muzzle->dir.y, muzzle->dir.z, look.x, look.y, look.z);
+                } else {
+                    logger::info("GearSync: your weapon's node wasn't found, so your shots are heard but not seen");
+                }
+            }
             if (!sound && !_noLocalSoundLogged) {
                 _noLocalSoundLogged = true;
                 logger::info("GearSync: your weapon has no attack sound the game gives, so the other player hears it with their stand-in's weapon");

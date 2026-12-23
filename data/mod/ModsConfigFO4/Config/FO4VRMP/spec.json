@@ -230,6 +230,46 @@
         {
           "type": "switcher",
           "valueType": "bool",
+          "text": "Share XP",
+          "help": "The XP you get for a kill, the other players get too.",
+          "default": true,
+          "storage": {
+            "path": ["FO4VRMP", "bShareXP"]
+          }
+        },
+        {
+          "type": "switcher",
+          "valueType": "bool",
+          "text": "Show their shots",
+          "help": "A flash at the other players' guns and a streak where each shot went.",
+          "default": true,
+          "storage": {
+            "path": ["FO4VRMP", "bShowShots"]
+          }
+        },
+        {
+          "type": "switcher",
+          "valueType": "bool",
+          "text": "Name tags",
+          "help": "Each other player's name above their head.",
+          "default": true,
+          "storage": {
+            "path": ["FO4VRMP", "bNameTags"]
+          }
+        },
+        {
+          "type": "switcher",
+          "valueType": "bool",
+          "text": "Player markers",
+          "help": "Where each other player is, through walls and from afar, with how far they are.",
+          "default": true,
+          "storage": {
+            "path": ["FO4VRMP", "bPlayerMarkers"]
+          }
+        },
+        {
+          "type": "switcher",
+          "valueType": "bool",
           "text": "Head and arms follow",
           "help": "Move the other player's head and arms with their headset and controllers.",
           "default": true,

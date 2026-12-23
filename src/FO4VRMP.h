@@ -14,9 +14,11 @@
 #include "game/GameActors.h"
 #include "game/GearSync.h"
 #include "game/HeisenbergSync.h"
+#include "game/PlayerOverlay.h"
 #include "game/RemoteAvatar.h"
 #include "game/TalkSync.h"
 #include "game/WorldSync.h"
+#include "game/XpSync.h"
 #include "net/PoseBuffer.h"
 #include "net/Session.h"
 
@@ -83,6 +85,9 @@ namespace fo4vrmp
         RemotePlayer& remotePlayer(net::PlayerId player);
         RE::Actor* standInOf(net::PlayerId player) const;
         actors::StandIns standIns() const;
+        void updateOverlay(const std::optional<net::PoseFrame>& local, std::uint64_t nowMs);
+        // Moves the player to the next other player in turn; false, with why, when it can't
+        std::pair<bool, std::string> goToNextPlayer();
 
         net::Session _session;
         std::map<net::PlayerId, RemotePlayer> _players;
@@ -95,6 +100,9 @@ namespace fo4vrmp
         TalkSync _talk;
         HeisenbergSync _hands;
         DestructSync _destruct;
+        XpSync _xp;
+        PlayerOverlay _overlay;
+        std::size_t _goToNext = 0; // which player "Go to a player" goes to next, in turn
 
         LinkSettings _link;
         std::uint32_t _sendSeq = 0;

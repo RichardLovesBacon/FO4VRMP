@@ -526,6 +526,11 @@ namespace fo4vrmp::net
         sendReliable(hit);
     }
 
+    void Session::sendPlayerXP(const PlayerXP& xp)
+    {
+        sendReliable(xp);
+    }
+
     void Session::sendActorDamage(const ActorDamage& damage)
     {
         sendReliable(damage);

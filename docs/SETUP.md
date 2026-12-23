@@ -260,6 +260,26 @@ If the game
 crashes at start with Heisenberg and not without it, send the crash log (Buffout 4 writes it to
 `Documents\My Games\Fallout4VR\F4SE\`).
 
+### Step 6e: shots, names, XP, going to a player
+
+Both of you rebuild first: this version speaks protocol 14.
+
+1. Stand a few metres apart and fire: the other player should see a flash at your gun and a short streak where the shot
+   went, as well as hear it. The first shot's log line ("GearSync: your first shot left the gun at ... going ...; your
+   head looks ...") says which way the mod thinks your gun points: when you aim down the sights, the two directions
+   should be about the same. If the streak goes the wrong way, send that line.
+2. Each other's name should float over the other's head. Walk more than 15 m apart, or behind a wall: a blue marker with
+   the name and distance shows where they are.
+3. One of you kills an enemy: the other should get the same XP (the XP bar moves; the log says "XpSync: N XP from
+   <name>'s kill", and every 30 seconds how many kills and XP went each way). If the log says the death events "aren't
+   in the Address Library", the XP of that player's kills isn't sent: send the log.
+4. Open the game's menu, then Mods Config FO4 VR, and in its quick launch press **Go to a player**, then close the
+   menu: you should be moved to the other player, in another area too. With two others, each press goes to the next.
+   If it says it can't take you there, walk to the same area (the same interior, or outdoors) and try again, and send
+   the log's "Go to:" line.
+
+`bShareXP`, `bShowShots`, `bNameTags` and `bPlayerMarkers` turn each of these off.
+
 ### Step 7: shared building
 
 At a settlement, one of you opens the workshop and builds something (a wall, a bed, a turret), moves something, then

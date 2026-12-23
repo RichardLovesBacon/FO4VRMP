@@ -19,7 +19,7 @@
 namespace fo4vrmp::net
 {
     inline constexpr std::uint32_t PROTOCOL_MAGIC = 0x504D5646; // "FVMP" read as little-endian
-    inline constexpr std::uint8_t PROTOCOL_VERSION = 13;
+    inline constexpr std::uint8_t PROTOCOL_VERSION = 14;
     inline constexpr std::size_t MAX_NAME_LENGTH = 32;
     inline constexpr std::size_t MAX_PLUGIN_LENGTH = 255;
     inline constexpr std::size_t MAX_ACTOR_STATES = 32; // per packet: about 1.3 KB, under one UDP datagram
@@ -58,6 +58,7 @@ namespace fo4vrmp::net
         Welcome = 24, // reliable, from the host after its Hello: the number it gave the player who joined
         PlayerJoined = 25, // reliable, from the host: another player is in the game (each one there on joining, then each new one)
         PlayerLeft = 26, // reliable, from the host: another player left
+        PlayerXP = 27, // reliable: XP the sender's player got for a kill, for the others to get too
     };
 
     struct Hello
@@ -272,14 +273,33 @@ namespace fo4vrmp::net
         friend bool operator==(const PlayerGear&, const PlayerGear&) = default;
     };
 
+    // Where a shot left the gun and the way it went, in the shooter's world: for drawing it in the other games
+    struct Muzzle
+    {
+        Vec3 pos;
+        Vec3 dir; // a unit vector
+
+        friend bool operator==(const Muzzle&, const Muzzle&) = default;
+    };
+
     // The sender's player fired `shots` rounds since the last one
     struct PlayerFired
     {
         std::uint8_t shots = 1;
         // the sound the weapon in their hands makes (its mods set it, so the weapon's record may have none)
         std::optional<FormRef> sound;
+        // where the last of them left the gun
+        std::optional<Muzzle> muzzle;
 
         friend bool operator==(const PlayerFired&, const PlayerFired&) = default;
+    };
+
+    // The sender's player got `amount` XP for killing something: the others get it too
+    struct PlayerXP
+    {
+        std::uint32_t amount = 0;
+
+        friend bool operator==(const PlayerXP&, const PlayerXP&) = default;
     };
 
     // The sender's player dropped `count` of `base` on the ground at `pos`: `item` is the new reference's name there
@@ -380,7 +400,7 @@ namespace fo4vrmp::net
 
     using Packet =
         std::variant<Hello, PoseFrame, Bye, ActorDamage, ActorKilled, RefPickedUp, ContainerItems, RefActivated, RefUnlocked, ActorStates, ActorSpawned, PlayerDamage, BuildPlaced,
-            BuildMoved, BuildRemoved, PlayerGear, PlayerFired, ItemDropped, WorldClock, PlayerTalking, RefMoved, HeldObjects, ObjectHit, Welcome, PlayerJoined, PlayerLeft>;
+            BuildMoved, BuildRemoved, PlayerGear, PlayerFired, ItemDropped, WorldClock, PlayerTalking, RefMoved, HeldObjects, ObjectHit, Welcome, PlayerJoined, PlayerLeft, PlayerXP>;
 
     // `from` is the player it comes from, written in the header of every packet but a Hello
     std::vector<std::uint8_t> encode(const Packet& packet, PlayerId from = HOST_PLAYER);

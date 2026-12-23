@@ -41,6 +41,7 @@ namespace fo4vrmp
         RE::TESObjectWEAP* _ammoWeapon = nullptr;
         std::optional<std::uint32_t> _ammoCount;
         int _shotsSent = 0;
+        bool _muzzleLogged = false;
 
         // remote
         std::optional<net::PlayerGear> _remoteGear;

@@ -59,6 +59,8 @@ Behavior in the game is tested by hand, in the game.
 | **LocalPose** | [src/game/LocalPose.h](src/game/LocalPose.h) | Reads the player's pose from the game; `spaceIdOf` |
 | **RemoteAvatar** | [src/game/RemoteAvatar.h](src/game/RemoteAvatar.h) | Places, moves and removes the NPC, drives its Head and arm bones |
 | **Convert** | [src/game/Convert.h](src/game/Convert.h) | Game types to pose types; NiMatrix3 is stored transposed from the column-vector form the pose types use |
+| **PlayerOverlay** | [src/game/PlayerOverlay.h](src/game/PlayerOverlay.h) | The other players' shots (flash and streak), name tags and markers, drawn with the framework's overlay layers |
+| **XpSync** | [src/game/XpSync.h](src/game/XpSync.h) | Kill XP: the player's kills from the death events, their XP measured by `net::XpMeter`, given to the others with RewardPlayerXP |
 | **fakepeer** | [tools/fakepeer/main.cpp](tools/fakepeer/main.cpp) | A console stand-in for the second player |
 
 ### Config

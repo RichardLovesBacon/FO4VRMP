@@ -26,6 +26,10 @@ Built on the [FO4 Common Framework](https://github.com/ArthurHub/FO4-CommonFrame
 - Characters kept where the host has them: one that drifts more than about 2 m in the joining player's game is moved
   back to the host's place
 - Shared world changes: items picked up, items taken from or put in containers, doors, harvested plants and picked locks
+- Their shots seen: a flash at the gun and a streak where each shot went
+- Name tags over the other players' heads, and markers that show where they are through walls and from afar
+- Shared kill XP: the XP one player gets for a kill, the others get too
+- "Go to a player" in Mods Config FO4 VR's quick launch: takes you to another player, the next one on each press
 - Shared explosions: a car or barrel you shoot takes the same damage in the other game, so it burns and blows up there too
 - Made to work with [Heisenberg](https://www.nexusmods.com/fallout4/mods/99105): what you hold is seen in your hand, what
   you stash by hand is picked up in both games, and what you put down or throw by hand ends up in the same place in both
@@ -83,6 +87,10 @@ page of its in-game menu.
 | `bShareEnemies` | `true` | Damage and kills on enemies happen in both games |
 | `bShareWorld` | `true` | Items picked up, containers, doors and picked locks change in both games |
 | `bShareBuilding` | `true` | Settlement building: what you build, move or scrap at a workshop changes in both games (read at game start) |
+| `bShareXP` | `true` | The XP for a kill goes to every player |
+| `bShowShots` | `true` | A flash and a streak for the other players' shots |
+| `bNameTags` | `true` | The other players' names over their heads |
+| `bPlayerMarkers` | `true` | Markers for the other players through walls and from afar (past 15 m) |
 
 Logging and debug keys: [debug-config guide](https://github.com/ArthurHub/FO4-CommonFramework/blob/main/docs/debug-config.md).
 The log is `Documents\My Games\Fallout4VR\F4SE\FO4VRMP.log`.

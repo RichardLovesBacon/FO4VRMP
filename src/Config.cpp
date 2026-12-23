@@ -40,5 +40,9 @@ namespace fo4vrmp
         shareEnemies = section["bShareEnemies"].value_or(true);
         shareWorld = section["bShareWorld"].value_or(true);
         shareBuilding = section["bShareBuilding"].value_or(true);
+        shareXp = section["bShareXP"].value_or(true);
+        showShots = section["bShowShots"].value_or(true);
+        nameTags = section["bNameTags"].value_or(true);
+        playerMarkers = section["bPlayerMarkers"].value_or(true);
     }
 }

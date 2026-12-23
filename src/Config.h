@@ -38,6 +38,10 @@ namespace fo4vrmp
         bool shareEnemies = true;
         bool shareWorld = true;
         bool shareBuilding = true;
+        bool shareXp = true;
+        bool showShots = true;
+        bool nameTags = true;
+        bool playerMarkers = true;
 
     protected:
         virtual void loadConfigInternal(const toml::table& config) override;

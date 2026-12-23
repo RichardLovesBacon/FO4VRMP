@@ -240,7 +240,7 @@ TEST_CASE("Protocol: damaged world packets are dropped")
 
 TEST_CASE("Protocol: version 13 adds more players, the objects held by hand and hits on objects to version 10")
 {
-    REQUIRE(PROTOCOL_VERSION == 13);
+    REQUIRE(PROTOCOL_VERSION == 14);
 }
 
 TEST_CASE("Protocol: a hit on an object survives encode and decode exactly")
@@ -423,6 +423,11 @@ TEST_CASE("Protocol: gear and shots survive encode and decode")
     REQUIRE_FALSE(decodeBytes(encode(PlayerFired{ 0 })));
     const PlayerFired withSound{ 2, FormRef{ "Fallout4.esm", 0x0001F2A5 } };
     REQUIRE(std::get<PlayerFired>(*decodeBytes(encode(withSound))) == withSound);
+    const PlayerFired withMuzzle{ 1, std::nullopt, Muzzle{ { 1.0f, 2.0f, 3.0f }, { 0.0f, 1.0f, 0.0f } } };
+    REQUIRE(std::get<PlayerFired>(*decodeBytes(encode(withMuzzle))) == withMuzzle);
+    REQUIRE_FALSE(decodeBytes(encode(PlayerFired{ 1, std::nullopt, Muzzle{ { std::numeric_limits<float>::infinity(), 0.0f, 0.0f }, { 0.0f, 1.0f, 0.0f } } })));
+    REQUIRE(std::get<PlayerXP>(*decodeBytes(encode(PlayerXP{ 25 }))) == PlayerXP{ 25 });
+    REQUIRE_FALSE(decodeBytes(encode(PlayerXP{ 0 })));
 }
 
 TEST_CASE("Protocol: dropped items and the world clock survive encode and decode")

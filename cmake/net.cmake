@@ -8,6 +8,7 @@ set(FO4VRMP_NET_SOURCES
   "${ROOT_DIR}/src/net/FakePeerScript.cpp"
   "${ROOT_DIR}/src/net/ArmIK.cpp"
   "${ROOT_DIR}/src/net/SharedHealth.cpp"
+  "${ROOT_DIR}/src/net/XpMeter.cpp"
 )
 
 set(FO4VRMP_NET_TEST_SOURCES
@@ -19,6 +20,7 @@ set(FO4VRMP_NET_TEST_SOURCES
   "${ROOT_DIR}/tests/net/ArmIKTests.cpp"
   "${ROOT_DIR}/tests/net/SharedHealthTests.cpp"
   "${ROOT_DIR}/tests/net/EchoGuardTests.cpp"
+  "${ROOT_DIR}/tests/net/XpMeterTests.cpp"
 )
 
 # ENet 1.3.18 from its repository, as the `enet` target. Needs include(FetchContent).
