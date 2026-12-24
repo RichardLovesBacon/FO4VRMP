@@ -17,11 +17,27 @@ namespace fo4vrmp::heisenberg_input_fix
         // mov r64,[r64+128h] ; mov eax,[r64+138h] ; lea r8,[r64+rax*4] ; cmp r64,r8 ; je short
         // (std::nullopt: any byte, the registers the compiler picked)
         constexpr std::array<std::optional<std::uint8_t>, 21> PATTERN = {
-            0x48, 0x8B, std::nullopt, 0x28, 0x01, 0x00, 0x00,  // mov rdx/rcx, [rcx/rdx+128h]
-            0x8B, std::nullopt, 0x38, 0x01, 0x00, 0x00,        // mov eax, [rcx/rdx+138h]
-            0x4C, 0x8D, 0x04, std::nullopt,                    // lea r8, [rdx/rcx+rax*4]
-            0x49, 0x3B, std::nullopt,                          // cmp rdx/rcx, r8
-            0x74,                                              // je (the loop is skipped)
+            0x48,
+            0x8B,
+            std::nullopt,
+            0x28,
+            0x01,
+            0x00,
+            0x00, // mov rdx/rcx, [rcx/rdx+128h]
+            0x8B,
+            std::nullopt,
+            0x38,
+            0x01,
+            0x00,
+            0x00, // mov eax, [rcx/rdx+138h]
+            0x4C,
+            0x8D,
+            0x04,
+            std::nullopt, // lea r8, [rdx/rcx+rax*4]
+            0x49,
+            0x3B,
+            std::nullopt, // cmp rdx/rcx, r8
+            0x74, // je (the loop is skipped)
         };
         constexpr std::uint8_t JMP_SHORT = 0xEB;
 
@@ -91,8 +107,9 @@ namespace fo4vrmp::heisenberg_input_fix
             ++patched;
         }
         FlushInstructionCache(GetCurrentProcess(), nullptr, 0);
-        logger::info("HeisenbergInputFix: Heisenberg's input context check, which reads the ControlMap at flat Fallout 4's offsets, is skipped at {} of {} places "
-                     "(it crashed a game where VR's text-entry or ignore-keyboard flag was set)",
+        logger::info(
+            "HeisenbergInputFix: Heisenberg's input context check, which reads the ControlMap at flat Fallout 4's offsets, is skipped at {} of {} places "
+            "(it crashed a game where VR's text-entry or ignore-keyboard flag was set)",
             patched,
             sites.size());
     }
