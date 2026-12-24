@@ -46,6 +46,7 @@ namespace fo4vrmp
         watchSpeech = section["bWatchSpeech"].value_or(true);
         avatarAiOff = section["bAvatarAIOff"].value_or(false);
         fixHeisenbergInput = section["bFixHeisenbergInput"].value_or(true);
+        earlyWalkSpeed = section["bEarlyWalkSpeed"].value_or(true);
         showShots = section["bShowShots"].value_or(true);
         nameTags = section["bNameTags"].value_or(true);
         playerMarkers = section["bPlayerMarkers"].value_or(true);

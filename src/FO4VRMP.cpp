@@ -14,6 +14,7 @@
 #include "game/CopiedRefs.h"
 #include "game/HeisenbergInputFix.h"
 #include "game/LocalPose.h"
+#include "game/EarlyWalk.h"
 #include "game/ShotSounds.h"
 #include "game/SpawnedActors.h"
 #include "net/FakePeerScript.h"
@@ -170,6 +171,7 @@ namespace fo4vrmp
     void FO4VRMP::onGameSessionLoaded()
     {
         // the characters of the session before went with its world
+        early_walk::clear();
         for (auto& [id, player] : _players) {
             player.avatar.forget();
             player.lastPose.reset();
@@ -222,6 +224,7 @@ namespace fo4vrmp
         applyConfig();
         // the other players' and the host's shot sounds, stopped once played: an automatic's is a loop
         shot_sounds::update();
+        early_walk::update(now);
         handleNetworkEvents(now);
         _plugins.update(_session);
 

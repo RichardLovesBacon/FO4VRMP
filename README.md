@@ -92,6 +92,7 @@ page of its in-game menu.
 | `bWatchSpeech` | `true` | Log who speaks which line; off at game start, the spoken-line events aren't listened to |
 | `bAvatarAIOff` | `false` | The other player's character has its AI off instead of being held in place: it walks instead of sliding, but in one test it wasn't seen at all (when it is next placed) |
 | `bFixHeisenbergInput` | `true` | Skip Heisenberg 0.8.6's input context check, which reads VR's ControlMap at flat Fallout 4's offsets and crashed some games on the first frame after a load (read at game start) |
+| `bEarlyWalkSpeed` | `true` | The other players' characters and the host's actors in a joining game get their walk speed at the start of each animation update, from a hook in the game, so their legs walk instead of sliding; off if the game crashes while someone walks |
 | `bReturnAfterDeath` | `true` | After you die and a save loads, you are taken back to the other player |
 | `bShowShots` | `true` | A flash and a streak for the other players' shots |
 | `bNameTags` | `true` | The other players' names over their heads |

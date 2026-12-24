@@ -280,6 +280,16 @@
         {
           "type": "switcher",
           "valueType": "bool",
+          "text": "Walk speed before animation",
+          "help": "Gives the other players' characters, and the host's actors in a joining game, their walk speed at the start of each animation update, from a hook in the game, so they walk instead of sliding. Turn it off if the game crashes while someone walks.",
+          "default": true,
+          "storage": {
+            "path": ["FO4VRMP", "bEarlyWalkSpeed"]
+          }
+        },
+        {
+          "type": "switcher",
+          "valueType": "bool",
           "text": "Other player's AI off",
           "help": "Turn off the AI of the other player's character instead of holding it in place: its legs walk instead of sliding, but in one test it wasn't seen at all. Takes effect when the character is next placed.",
           "default": false,

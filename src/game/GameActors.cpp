@@ -5,6 +5,7 @@
 
 #include "core/game/Console.h"
 #include "core/game/PlayerNodes.h"
+#include "game/EarlyWalk.h"
 
 namespace fo4vrmp::actors
 {
@@ -115,6 +116,7 @@ namespace fo4vrmp::actors
 
         actor->SetGraphVariableFloat(SPEED, speed);
         actor->SetGraphVariableFloat(DIRECTION, direction);
+        early_walk::want(actor, speed, direction);
         if (!walk.update(speed, nowMs)) {
             return true;
         }

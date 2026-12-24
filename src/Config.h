@@ -50,6 +50,8 @@ namespace fo4vrmp
         bool avatarAiOff = false;
         // skip Heisenberg's input context check, which reads VR's ControlMap at flat offsets and can crash, read at game start
         bool fixHeisenbergInput = true;
+        // the walk Speed and Direction of driven characters given at the start of their animation update, live
+        bool earlyWalkSpeed = true;
         bool showShots = true;
         bool nameTags = true;
         bool playerMarkers = true;

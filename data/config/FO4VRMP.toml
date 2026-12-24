@@ -81,6 +81,11 @@ bWatchSpeech = true
 # Fallout 4's places, which are wrong in VR. On, that check is skipped (as it already is in most games). Read at game start.
 bFixHeisenbergInput = true
 
+# Give the other players' characters and the host's actors in a joining game their walk speed at the
+# start of each of their animation updates, from a hook in the game, so the game doesn't stop their legs
+# first. Turn it off if the game crashes while someone walks. Takes effect live.
+bEarlyWalkSpeed = true
+
 # Turn off the AI of the other player's character instead of holding it in place. Held in place, the
 # game keeps stopping its walk animation, so it slides; with its AI off it walked, but wasn't seen at
 # all in one test. Takes effect when the character is next placed.
