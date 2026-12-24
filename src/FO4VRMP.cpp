@@ -14,6 +14,7 @@
 #include "game/CopiedRefs.h"
 #include "game/HeisenbergInputFix.h"
 #include "game/LocalPose.h"
+#include "game/ShotSounds.h"
 #include "game/SpawnedActors.h"
 #include "net/FakePeerScript.h"
 
@@ -219,6 +220,8 @@ namespace fo4vrmp
 
         // the link runs at the main menu and during loads too, so it isn't dropped by a load screen
         applyConfig();
+        // the other players' and the host's shot sounds, stopped once played: an automatic's is a loop
+        shot_sounds::update();
         handleNetworkEvents(now);
         _plugins.update(_session);
 

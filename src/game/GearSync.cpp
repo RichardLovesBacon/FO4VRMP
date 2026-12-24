@@ -9,6 +9,7 @@
 #include "game/Convert.h"
 #include "game/FormRefs.h"
 #include "game/GameActors.h"
+#include "game/ShotSounds.h"
 
 namespace fo4vrmp
 {
@@ -305,7 +306,7 @@ namespace fo4vrmp
         }
         // an automatic's burst comes as one report: up to three shots are sounded
         for (int i = 0; i < std::min<int>(fired.shots, 3); ++i) {
-            game::callPapyrusMethod(sound, "Play", static_cast<RE::TESObjectREFR*>(avatar));
+            shot_sounds::play(sound, avatar);
         }
         // and outdoors the far echo, which carries much farther than the shot itself, as an NPC's does
         const auto tailForm = fired.tail ? forms::lookup(*fired.tail) : nullptr;

@@ -9,6 +9,7 @@
 #include "core/game/PlayerNodes.h"
 #include "game/FormRefs.h"
 #include "game/GameActors.h"
+#include "game/ShotSounds.h"
 #include "game/SpawnedActors.h"
 
 namespace fo4vrmp
@@ -354,7 +355,7 @@ namespace fo4vrmp
             if ((puppet.flags & net::ActorState::FIRING) != 0 && nowMs >= puppet.nextShotSoundMs) {
                 puppet.nextShotSoundMs = nowMs + SHOT_SOUND_MS;
                 if (const auto sound = actors::attackSoundOf(actor)) {
-                    game::callPapyrusMethod(sound, "Play", static_cast<RE::TESObjectREFR*>(actor));
+                    shot_sounds::play(sound, actor);
                     ++_shotSounds;
                 } else if (!_noShotSoundLogged) {
                     _noShotSoundLogged = true;
