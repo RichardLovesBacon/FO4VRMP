@@ -30,14 +30,21 @@ namespace fo4vrmp::shot_sounds
         class PlayCallback : public RE::BSScript::IStackCallbackFunctor
         {
         public:
-            explicit PlayCallback(const std::uint64_t stopAtMs) :
-                _stopAtMs(stopAtMs)
+            explicit PlayCallback(const std::uint64_t stopAtMs)
+                : _stopAtMs(stopAtMs)
             {}
 
-            void CallQueued() override {}
-            void CallCanceled() override {}
-            void StartMultiDispatch() override {}
-            void EndMultiDispatch() override {}
+            void CallQueued() override
+            {}
+
+            void CallCanceled() override
+            {}
+
+            void StartMultiDispatch() override
+            {}
+
+            void EndMultiDispatch() override
+            {}
 
             void operator()(RE::BSScript::Variable result) override
             {
