@@ -82,9 +82,9 @@ bWatchSpeech = true
 bFixHeisenbergInput = true
 
 # Turn off the AI of the other player's character instead of holding it in place. Held in place, the
-# game keeps stopping its walk animation, so it slides, and keeps putting its weapon away. Takes effect
-# when the character is next placed.
-bAvatarAIOff = true
+# game keeps stopping its walk animation, so it slides; with its AI off it walked, but wasn't seen at
+# all in one test. Takes effect when the character is next placed.
+bAvatarAIOff = false
 
 # Show the other players' shots: a flash at the gun and a streak where the shot went.
 bShowShots = true

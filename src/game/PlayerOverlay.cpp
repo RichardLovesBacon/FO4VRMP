@@ -13,8 +13,16 @@ namespace fo4vrmp
     {
         constexpr std::uint64_t STREAK_MS = 90;
         constexpr float STREAK_HALF_WIDTH = 0.6f;
-        // slower than this, a projectile is drawn flying (plasma, missiles); faster, as a streak at once
-        constexpr float FLYING_BELOW_SPEED = 8000.0f;
+        // slower than this, a projectile is drawn flying (missiles, grenades, and energy bolts that glow); faster, as
+        // a streak at once. Bullets are mostly slower than 8000 in the game's data, but are seen as instant there:
+        // drawn flying at that speed, they looked slow
+        constexpr float FLYING_BELOW_SPEED = 3000.0f;
+        constexpr float GLOWING_FLYING_BELOW_SPEED = 8000.0f;
+
+        bool fliesVisibly(const PlayerOverlay::ShotLook& look)
+        {
+            return look.speed > 0.0f && look.speed < (look.glows ? GLOWING_FLYING_BELOW_SPEED : FLYING_BELOW_SPEED);
+        }
         constexpr std::uint64_t LONGEST_FLIGHT_MS = 3000;
         // a shotgun's pellets spread about this much each way (radians)
         constexpr float PELLET_SPREAD = 0.035f;
@@ -92,7 +100,7 @@ namespace fo4vrmp
             const net::Vec3 side = acrossSeen(dir, normalized(viewer - from));
             const float halfWidth = look.glows ? STREAK_HALF_WIDTH * 2.0f : STREAK_HALF_WIDTH * 0.6f;
             const net::Vec3 w = scaled(side, halfWidth);
-            if (look.speed > 0.0f && look.speed < FLYING_BELOW_SPEED) {
+            if (fliesVisibly(look)) {
                 // flying: a short bright body with a tail, where the projectile has got to
                 const float travelled = look.speed * static_cast<float>(age) / 1000.0f;
                 if (travelled > look.range) {
@@ -173,7 +181,7 @@ namespace fo4vrmp
             _shots.erase(_shots.begin());
         }
         std::uint64_t lastsMs = (std::max)(STREAK_MS, look.flashMs);
-        if (look.speed > 0.0f && look.speed < FLYING_BELOW_SPEED) {
+        if (fliesVisibly(look)) {
             const auto flightMs = static_cast<std::uint64_t>(look.range / look.speed * 1000.0f);
             lastsMs = (std::max)(lastsMs, (std::min)(flightMs, LONGEST_FLIGHT_MS));
         }

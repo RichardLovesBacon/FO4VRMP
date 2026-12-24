@@ -90,7 +90,7 @@ page of its in-game menu.
 | `bShareXP` | `true` | The XP for a kill goes to every player |
 | `bShareQuests` | `true` | A stage a Pip-Boy quest reaches is set in the other games, where that quest is running and behind (off at game start: quest stages aren't listened to) |
 | `bWatchSpeech` | `true` | Log who speaks which line; off at game start, the spoken-line events aren't listened to |
-| `bAvatarAIOff` | `true` | The other player's character has its AI off instead of being held in place, so it walks instead of sliding and keeps its weapon out (when it is next placed) |
+| `bAvatarAIOff` | `false` | The other player's character has its AI off instead of being held in place: it walks instead of sliding, but in one test it wasn't seen at all (when it is next placed) |
 | `bFixHeisenbergInput` | `true` | Skip Heisenberg 0.8.6's input context check, which reads VR's ControlMap at flat Fallout 4's offsets and crashed some games on the first frame after a load (read at game start) |
 | `bReturnAfterDeath` | `true` | After you die and a save loads, you are taken back to the other player |
 | `bShowShots` | `true` | A flash and a streak for the other players' shots |

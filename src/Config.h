@@ -45,8 +45,9 @@ namespace fo4vrmp
         bool returnAfterDeath = true;
         // log who speaks which line (the game's topic info events), read at game start
         bool watchSpeech = true;
-        // the other player's character has its AI off instead of being held in place, read when it is next placed
-        bool avatarAiOff = true;
+        // the other player's character has its AI off instead of being held in place, read when it is next placed.
+        // Off by default: with it on, the host couldn't see the other player's character at all
+        bool avatarAiOff = false;
         // skip Heisenberg's input context check, which reads VR's ControlMap at flat offsets and can crash, read at game start
         bool fixHeisenbergInput = true;
         bool showShots = true;

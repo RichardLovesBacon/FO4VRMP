@@ -20,8 +20,8 @@ namespace fo4vrmp
             std::uint32_t baseFormId = 0x7;
             bool driveBones = true;
             // its AI turned off, rather than restrained: a restrained character's game keeps setting its walk
-            // animation's Speed back to 0, so it slides, and keeps putting its weapon away
-            bool aiOff = true;
+            // animation's Speed back to 0, so it slides. Off by default: with its AI off, it wasn't seen at all
+            bool aiOff = false;
         };
 
         // Show the other player at `pose`, placing the NPC first if needed; with nothing, remove the NPC. The bones

@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <format>
+#include <unordered_set>
 
 #include "core/game/GameUtils.h"
 #include "core/game/PlayerNodes.h"
@@ -337,6 +338,15 @@ namespace fo4vrmp
         look.speed = data.speed;
         if (data.range > 0.0f) {
             look.range = std::clamp(data.range, 500.0f, 12000.0f);
+        }
+        // game thread only, as the rest; each projectile once, the first 20
+        static std::unordered_set<RE::TESFormID> projectilesLogged;
+        if (projectilesLogged.size() < 20 && projectilesLogged.insert(projectile->GetFormID()).second) {
+            logger::info("GearSync: the other player's projectile {:08X}: speed {:.0f}, range {:.0f}, {}",
+                projectile->GetFormID(),
+                data.speed,
+                data.range,
+                data.light ? "glows" : "no light");
         }
         if (data.muzzleFlashLight) {
             const auto& c = data.muzzleFlashLight->data.color;
