@@ -95,6 +95,7 @@ namespace fo4vrmp
     void EnemySync::clear()
     {
         _health.clear();
+        _turnOnTried.clear();
     }
 
     /**
@@ -107,13 +108,15 @@ namespace fo4vrmp
         const auto actor = SpawnedActors::get().lookup(ref);
         // off here but on in their game, such as an ambush only they set off: turned on so both see it. A kill is
         // applied as well (the console runs the two in turn); damage waits for its body to load.
-        if (actor && actor->IsDisabled() && !actor->IsDead(false) && (actor->GetFormID() >> 24) != 0xFF) {
-            logger::info("EnemySync: {} {} by the other player was off here: turned on", describe(ref), what);
-            actors::show(actor);
-            return what == std::string_view{ "killed" } ? actor : nullptr;
-        }
         const char* why = nullptr;
-        if (!actor) {
+        if (actor && actor->IsDisabled() && !actor->IsDead(false) && (actor->GetFormID() >> 24) != 0xFF) {
+            if (_turnOnTried.insert(actor->GetFormID()).second) {
+                logger::info("EnemySync: {} {} by the other player was off here: turned on", describe(ref), what);
+                actors::show(actor);
+                return what == std::string_view{ "killed" } ? actor : nullptr;
+            }
+            why = "stays off here (kept off by what turns it on: its enable parent, or a quest running only in their game)";
+        } else if (!actor) {
             why = "isn't in this game (another save, or other plugins?)";
         } else if (!actor->Get3D()) {
             why = "isn't loaded here";

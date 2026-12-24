@@ -42,6 +42,7 @@ namespace fo4vrmp
         int _logged = 0;
         int _lines = 0;
         int _standInLines = 0;
+        int _otherLines = 0; // lines not spoken by an actor: the radio stations and signals, which are most of them
         std::uint64_t _nextSummaryMs = 0;
     };
 }

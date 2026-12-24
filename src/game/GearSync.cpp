@@ -111,6 +111,14 @@ namespace fo4vrmp
             return;
         }
 
+        if (nowMs >= _nextSentSummaryMs) {
+            _nextSentSummaryMs = nowMs + 30000;
+            if (_shotsSent) {
+                logger::info("GearSync: {} of your shots sent in the last 30 s", _shotsSent);
+            }
+            _shotsSent = 0;
+        }
+
         if (nowMs >= _nextGearCheckMs) {
             _nextGearCheckMs = nowMs + GEAR_CHECK_MS;
             const auto gear = readGear(player);
@@ -265,11 +273,10 @@ namespace fo4vrmp
 
         if (nowMs >= _nextSummaryMs) {
             _nextSummaryMs = nowMs + 30000;
-            if (_shotsHeard || _shotsSent) {
-                logger::info("GearSync: {} of your shots sent and {} of the other player's heard in the last 30 s, {} far echoes played", _shotsSent, _shotsHeard, _tailsPlayed);
+            if (_shotsHeard) {
+                logger::info("GearSync: {} of the other player's shots heard in the last 30 s, {} far echoes played", _shotsHeard, _tailsPlayed);
             }
             _shotsHeard = 0;
-            _shotsSent = 0;
             _tailsPlayed = 0;
             if (_drawMismatches) {
                 logger::info("GearSync: the stand-in's weapon was {} when the other player's was {}, {} times in the last 30 s",

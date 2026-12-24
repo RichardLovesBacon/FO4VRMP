@@ -45,6 +45,7 @@ namespace fo4vrmp
         RE::TESObjectWEAP* _ammoWeapon = nullptr;
         std::optional<std::uint32_t> _ammoCount;
         int _shotsSent = 0;
+        std::uint64_t _nextSentSummaryMs = 0; // this player's shots are counted on the local GearSync, logged here
         bool _muzzleLogged = false;
 
         // remote

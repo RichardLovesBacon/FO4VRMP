@@ -42,5 +42,8 @@ namespace fo4vrmp
         std::uint64_t _nextSummaryMs = 0;
         // reports that couldn't be applied, logged once each per summary
         std::unordered_set<std::string> _unappliedLogged;
+        // actors turned on here once because the other player's game had them: one still off later stays off, kept
+        // off by what turns it on (its enable parent, or a quest running only in their game)
+        std::unordered_set<RE::TESFormID> _turnOnTried;
     };
 }

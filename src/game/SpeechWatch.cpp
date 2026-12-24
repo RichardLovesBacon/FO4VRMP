@@ -81,6 +81,13 @@ namespace fo4vrmp
             lines.swap(_pending);
         }
         for (const auto& line : lines) {
+            const auto form = line.speaker ? RE::TESForm::GetFormByID(line.speaker) : nullptr;
+            const auto ref = form ? form->As<RE::TESObjectREFR>() : nullptr;
+            // the radio's transmitters say lines too, hundreds every 30 s: counted, not logged
+            if (!ref || !ref->As<RE::Actor>()) {
+                ++_otherLines;
+                continue;
+            }
             ++_lines;
             const bool standIn = actors::isStandIn(line.speaker);
             if (standIn) {
@@ -90,17 +97,19 @@ namespace fo4vrmp
                 continue;
             }
             ++_logged;
-            const auto form = line.speaker ? RE::TESForm::GetFormByID(line.speaker) : nullptr;
-            const auto ref = form ? form->As<RE::TESObjectREFR>() : nullptr;
             const char* name = ref && _haveNames ? ref->GetDisplayFullName() : nullptr;
             logger::info("SpeechWatch: {:08X} ({}){} says line {:08X}", line.speaker, name && *name ? name : "?", standIn ? ", the other player's stand-in," : "", line.info);
         }
         if (nowMs >= _nextSummaryMs) {
             _nextSummaryMs = nowMs + 30000;
             if (_lines && _logged >= LOG_FIRST_LINES) {
-                logger::info("SpeechWatch: {} lines spoken in the last 30 s, {} of them by a stand-in", _lines, _standInLines);
+                logger::info("SpeechWatch: {} lines spoken by actors in the last 30 s, {} of them by a stand-in ({} more by radios and other speakers)",
+                    _lines,
+                    _standInLines,
+                    _otherLines);
             }
             _lines = 0;
+            _otherLines = 0;
             _standInLines = 0;
         }
     }
