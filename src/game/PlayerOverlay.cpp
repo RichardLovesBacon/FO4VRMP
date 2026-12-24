@@ -23,6 +23,7 @@ namespace fo4vrmp
         {
             return look.speed > 0.0f && look.speed < (look.glows ? GLOWING_FLYING_BELOW_SPEED : FLYING_BELOW_SPEED);
         }
+
         constexpr std::uint64_t LONGEST_FLIGHT_MS = 3000;
         // a shotgun's pellets spread about this much each way (radians)
         constexpr float PELLET_SPREAD = 0.035f;
