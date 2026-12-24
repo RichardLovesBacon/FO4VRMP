@@ -4,6 +4,7 @@
 #include <mutex>
 #include <vector>
 
+#include "Config.h"
 #include "core/game/GameUtils.h"
 
 namespace fo4vrmp::shot_sounds
@@ -69,6 +70,11 @@ namespace fo4vrmp::shot_sounds
         const auto gameVM = RE::GameVM::GetSingleton();
         const auto vm = gameVM ? gameVM->GetVM() : nullptr;
         if (!vm || !sound || !source) {
+            return;
+        }
+        if (!g_config.stopShotSounds) {
+            // played as before, not stopped: an automatic's loop then keeps going
+            game::callPapyrusMethod(sound, "Play", source);
             return;
         }
         RE::BSScript::Variable self;

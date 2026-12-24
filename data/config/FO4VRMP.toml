@@ -86,6 +86,11 @@ bFixHeisenbergInput = true
 # first. Turn it off if the game crashes while someone walks. Takes effect live.
 bEarlyWalkSpeed = true
 
+# Stop the other players' gunshot sounds soon after they play: an automatic weapon's shot sound is a
+# loop, which the game stops only for its own shooter. Turn it off if the game crashes when someone
+# fires (the sounds are then played as before, and a minigun's keeps going). Takes effect live.
+bStopShotSounds = true
+
 # Turn off the AI of the other player's character instead of holding it in place. Held in place, the
 # game keeps stopping its walk animation, so it slides; with its AI off it walked, but wasn't seen at
 # all in one test. Takes effect when the character is next placed.

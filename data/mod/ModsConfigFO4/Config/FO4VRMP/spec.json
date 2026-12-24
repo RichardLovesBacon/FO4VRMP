@@ -290,6 +290,16 @@
         {
           "type": "switcher",
           "valueType": "bool",
+          "text": "Stop shot sounds",
+          "help": "Stops the other players' gunshot sounds soon after they play, as an automatic weapon's is a loop. Turn it off if the game crashes when someone fires: a minigun's sound then keeps going.",
+          "default": true,
+          "storage": {
+            "path": ["FO4VRMP", "bStopShotSounds"]
+          }
+        },
+        {
+          "type": "switcher",
+          "valueType": "bool",
           "text": "Other player's AI off",
           "help": "Turn off the AI of the other player's character instead of holding it in place: its legs walk instead of sliding, but in one test it wasn't seen at all. Takes effect when the character is next placed.",
           "default": false,

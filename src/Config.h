@@ -52,6 +52,8 @@ namespace fo4vrmp
         bool fixHeisenbergInput = true;
         // the walk Speed and Direction of driven characters given at the start of their animation update, live
         bool earlyWalkSpeed = true;
+        // the other players' shot sounds stopped soon after they play (a Papyrus callback takes the instance), live
+        bool stopShotSounds = true;
         bool showShots = true;
         bool nameTags = true;
         bool playerMarkers = true;
