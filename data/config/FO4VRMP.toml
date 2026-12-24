@@ -77,6 +77,10 @@ bReturnAfterDeath = true
 # spoken-line events aren't listened to at all. bShareQuests off, likewise, stops listening to quest stages.
 bWatchSpeech = true
 
+# Fix a crash in Heisenberg 0.8.6 on the first frame after a load: it reads the game's input contexts at flat
+# Fallout 4's places, which are wrong in VR. On, that check is skipped (as it already is in most games). Read at game start.
+bFixHeisenbergInput = true
+
 # Show the other players' shots: a flash at the gun and a streak where the shot went.
 bShowShots = true
 

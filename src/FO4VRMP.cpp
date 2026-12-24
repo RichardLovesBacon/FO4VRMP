@@ -12,6 +12,7 @@
 #include "core/game/PlayerNodes.h"
 #include "core/modsconfig/ModsConfigFO4Api.h"
 #include "game/CopiedRefs.h"
+#include "game/HeisenbergInputFix.h"
 #include "game/LocalPose.h"
 #include "game/SpawnedActors.h"
 #include "net/FakePeerScript.h"
@@ -135,6 +136,12 @@ namespace fo4vrmp
 
     void FO4VRMP::onGameLoaded()
     {
+        // before any save loads: Heisenberg's check crashes on the first frame after one in some games
+        if (g_config.fixHeisenbergInput) {
+            heisenberg_input_fix::apply();
+        } else {
+            logger::info("HeisenbergInputFix: off (bFixHeisenbergInput)");
+        }
         game::showNotification(std::format("FO4VR Multiplayer {} loaded", Version::NAME));
         _world.registerSinks();
         _destruct.registerSink();

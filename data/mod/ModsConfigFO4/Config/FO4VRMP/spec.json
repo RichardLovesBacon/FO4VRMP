@@ -270,6 +270,16 @@
         {
           "type": "switcher",
           "valueType": "bool",
+          "text": "Fix the Heisenberg load crash",
+          "help": "Skips a check in Heisenberg 0.8.6 that reads the game's input at flat Fallout 4's places and can crash the game right after a load. Applied at game start.",
+          "default": true,
+          "storage": {
+            "path": ["FO4VRMP", "bFixHeisenbergInput"]
+          }
+        },
+        {
+          "type": "switcher",
+          "valueType": "bool",
           "text": "Show their shots",
           "help": "A flash at the other players' guns and a streak where each shot went.",
           "default": true,

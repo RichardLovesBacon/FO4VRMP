@@ -64,6 +64,7 @@ Behavior in the game is tested by hand, in the game.
 | **PluginCheck** | [src/game/PluginCheck.h](src/game/PluginCheck.h) | Each game sends its loaded plugins on linking (PluginList); differences are logged and shown, once per player |
 | **QuestSync** | [src/game/QuestSync.h](src/game/QuestSync.h) | Quest stages from the quest stage events, sent for Pip-Boy quests and set (console SetStage) where the quest runs and is behind |
 | **CombatShare** | [src/game/CombatShare.h](src/game/CombatShare.h) | The host's enemies set on the other players' characters (Papyrus StartCombat), as those aren't in the player's faction |
+| **HeisenbergInputFix** | [src/game/HeisenbergInputFix.h](src/game/HeisenbergInputFix.h) | At game load, skips Heisenberg 0.8.6's input context check, which reads VR's ControlMap at flat offsets and crashes when a flag there is set |
 | **SpeechWatch** | [src/game/SpeechWatch.h](src/game/SpeechWatch.h) | Logs who speaks which line (topic info events): the first step to shared dialogue |
 | **fakepeer** | [tools/fakepeer/main.cpp](tools/fakepeer/main.cpp) | A console stand-in for the second player |
 

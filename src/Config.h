@@ -45,6 +45,8 @@ namespace fo4vrmp
         bool returnAfterDeath = true;
         // log who speaks which line (the game's topic info events), read at game start
         bool watchSpeech = true;
+        // skip Heisenberg's input context check, which reads VR's ControlMap at flat offsets and can crash, read at game start
+        bool fixHeisenbergInput = true;
         bool showShots = true;
         bool nameTags = true;
         bool playerMarkers = true;
