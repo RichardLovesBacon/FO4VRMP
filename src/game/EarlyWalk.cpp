@@ -111,7 +111,10 @@ namespace fo4vrmp::early_walk
             vtable[PRE_UPDATE_SLOT] = reinterpret_cast<std::uintptr_t>(&preUpdate);
             VirtualProtect(&vtable[PRE_UPDATE_SLOT], sizeof(std::uintptr_t), oldProtect, &oldProtect);
             g_hookedVtable = vtable;
-            logger::info("EarlyWalk: hooked the characters' animation pre-update (vtable at exe+{:X}, slot 0x{:X}, was exe+{:X})", rva(vtableAddress), PRE_UPDATE_SLOT, rva(original));
+            logger::info("EarlyWalk: hooked the characters' animation pre-update (vtable at exe+{:X}, slot 0x{:X}, was exe+{:X})",
+                rva(vtableAddress),
+                PRE_UPDATE_SLOT,
+                rva(original));
         }
     }
 
@@ -154,7 +157,9 @@ namespace fo4vrmp::early_walk
         {
             std::scoped_lock lock(g_lock);
             const auto now = std::chrono::steady_clock::now();
-            std::erase_if(g_wanted, [&](const auto& entry) { return now - entry.second.at > WANT_LIFETIME; });
+            std::erase_if(g_wanted, [&](const auto& entry) {
+                return now - entry.second.at > WANT_LIFETIME;
+            });
             driven = g_wanted.size();
         }
         const auto calls = g_calls.exchange(0);
