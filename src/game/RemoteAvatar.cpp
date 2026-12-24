@@ -303,7 +303,7 @@ namespace fo4vrmp
             ++removed;
         });
         if (removed) {
-            logger::info("RemoteAvatar: removed {} stray copies of the other player's character", removed);
+            logger::info("RemoteAvatar: removed {} stray copies of the other player's character (left by an earlier link, or kept in the save)", removed);
         }
     }
 

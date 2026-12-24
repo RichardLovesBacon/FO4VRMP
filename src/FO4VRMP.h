@@ -125,6 +125,7 @@ namespace fo4vrmp
         std::uint32_t _sendSeq = 0;
         std::uint64_t _nextSendMs = 0;
         std::uint64_t _nextStraySweepMs = 0;
+        std::uint64_t _earlyStraySweepUntilMs = 0; // until then, after a load: saved copies are removed each frame
         // a save just loaded: the first sweep waits for the world to settle (removing a character as the game and other
         // mods still set the cell up crashed Heisenberg)
         bool _straySweepAfterLoad = true;

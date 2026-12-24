@@ -223,6 +223,18 @@ namespace fo4vrmp
         // other player's character on the first frame after a load crashed Heisenberg. What comes in meanwhile waits in
         // the pose buffers, or is the host's next state.
         _speech.update(now);
+        // copies of a player's character that a save kept (one made while linked, by a build that left them in):
+        // out of the world from the first frame after the load, before other mods' passes over the loaded place
+        // reach them. SJ's game crashed in Heisenberg 2.6 s into such a load, when the sweep below waited 15 s.
+        // Only while the world settles, when no character of ours is placed yet.
+        if (_straySweepAfterLoad) {
+            _straySweepAfterLoad = false;
+            _earlyStraySweepUntilMs = now + SETTLE_AFTER_LOAD_MS;
+            _nextStraySweepMs = now + 15000;
+        }
+        if (now < _earlyStraySweepUntilMs && !worldReady(now)) {
+            RemoteAvatar::removeStrays(avatarSettings());
+        }
         if (!worldReady(now)) {
             _overlay.update(now, std::nullopt, {}, {}); // nothing of the last place stays drawn
             return;
@@ -359,10 +371,6 @@ namespace fo4vrmp
         actors::setStandIns(standIns());
 
         // copies of a character left by an earlier link or a save made while linked: any that isn't a player's now
-        if (_straySweepAfterLoad) {
-            _straySweepAfterLoad = false;
-            _nextStraySweepMs = now + 15000;
-        }
         if (now >= _nextStraySweepMs) {
             _nextStraySweepMs = now + 5000;
             RemoteAvatar::removeStrays(settings);
