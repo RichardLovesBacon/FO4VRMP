@@ -194,15 +194,23 @@ namespace fo4vrmp
             return nullptr;
         }
 
-        // it is moved by the mod: its own AI would walk it away. Held in place, not with its AI off: a save made
-        // while linked keeps the character, and Heisenberg crashed on the first frame after loading one whose AI
-        // was off (bAvatarAIOff, removed)
-        actor->SetRestrained(true);
+        // it is moved by the mod: its own AI would walk it away. (The crash on the first frame after a load once
+        // blamed on its AI being off was Heisenberg's, fixed by HeisenbergInputFix, and came without this mod too.)
+        if (settings.aiOff) {
+            game::callPapyrusMethod(actor, "EnableAI", false, false);
+        } else {
+            actor->SetRestrained(true);
+        }
         const auto id = actor->GetFormID();
         game::console::executeCommand(std::format("{:08X}.ModAV Health {}", id, EXTRA_HEALTH));
         _failedBase.reset();
         _boneTreeFound.reset();
-        logger::info("RemoteAvatar: placed {:08X} at ({:.0f}, {:.0f}, {:.0f}), held in place", actor->GetFormID(), position.x, position.y, position.z);
+        logger::info("RemoteAvatar: placed {:08X} at ({:.0f}, {:.0f}, {:.0f}), {}",
+            actor->GetFormID(),
+            position.x,
+            position.y,
+            position.z,
+            settings.aiOff ? "its AI turned off" : "held in place");
         return actor;
     }
 

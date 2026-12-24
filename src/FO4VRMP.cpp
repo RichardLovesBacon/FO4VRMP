@@ -357,7 +357,7 @@ namespace fo4vrmp
 
     RemoteAvatar::Settings FO4VRMP::avatarSettings() const
     {
-        return { .basePlugin = g_config.avatarPlugin, .baseFormId = g_config.avatarFormId, .driveBones = g_config.driveBones };
+        return { .basePlugin = g_config.avatarPlugin, .baseFormId = g_config.avatarFormId, .driveBones = g_config.driveBones, .aiOff = g_config.avatarAiOff };
     }
 
     /**

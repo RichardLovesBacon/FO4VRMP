@@ -280,6 +280,16 @@
         {
           "type": "switcher",
           "valueType": "bool",
+          "text": "Other player's AI off",
+          "help": "Turn off the AI of the other player's character instead of holding it in place, so its legs walk instead of sliding and its weapon stays out. Takes effect when the character is next placed.",
+          "default": true,
+          "storage": {
+            "path": ["FO4VRMP", "bAvatarAIOff"]
+          }
+        },
+        {
+          "type": "switcher",
+          "valueType": "bool",
           "text": "Show their shots",
           "help": "A flash at the other players' guns and a streak where each shot went.",
           "default": true,

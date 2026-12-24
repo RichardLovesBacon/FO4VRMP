@@ -18,6 +18,13 @@ namespace fo4vrmp
         constexpr std::uint64_t STATES_INTERVAL_MS = 100;
         constexpr std::uint64_t SPAWN_RESEND_MS = 5000;
         constexpr std::uint64_t SHOT_SOUND_MS = 300;
+        // the player's base NPC (Fallout4.esm), which the players' characters are copies of
+        constexpr RE::TESFormID PLAYER_BASE_FORM_ID = 0x7;
+        // an actor on here but not loaded is moved to the host's place for it when that is this near the player (about 115 m),
+        // tried again this often while it still isn't loaded
+        constexpr float BRING_RANGE = 8192.0f;
+        constexpr std::uint64_t BRING_RETRY_MS = 3000;
+        constexpr int LOG_FIRST_BROUGHT = 10;
 
         // Whether the actor is firing its gun: its gun state, which CommonLibF4's ActorState lays out for flat only
         // in a build for both, read as Fallout4VR.exe has it (bits 15-18 of the word at 0x0C, by its setter's mask
@@ -83,7 +90,10 @@ namespace fo4vrmp
         const auto& spawned = SpawnedActors::get();
         std::vector<net::ActorState> states;
         actors::forEachNearby([&](RE::Actor* actor) {
-            if (actor->IsDead(false)) {
+            // nor a character of a player: one just taken out (for a save) isn't a stand-in any more, but was still
+            // sent as a spawned actor, and the joining game copied its own player's character
+            const auto npcBase = actor->GetObjectReference();
+            if (actor->IsDead(false) || actor->IsDisabled() || (npcBase && npcBase->GetFormID() == PLAYER_BASE_FORM_ID)) {
                 return;
             }
             const auto ref = spawned.refOf(actor);
@@ -283,6 +293,29 @@ namespace fo4vrmp
                 ++_turnedOn;
                 continue;
             }
+            // on and alive here, but not loaded: in this game it is somewhere else (its own AI took it, or the save had
+            // it elsewhere), so the host's fight with it isn't seen here. Moved to where the host's game has it, when
+            // that is near this player: its body then loads with the place around it.
+            if (actor && !actor->Get3D() && !actor->IsDisabled() && !actor->IsDead(false) && nowMs >= puppet.nextBringMs) {
+                puppet.nextBringMs = nowMs + BRING_RETRY_MS;
+                const auto player = game::getPlayer();
+                const auto& to = pose->body.pos;
+                const auto from = player ? player->data.location : RE::NiPoint3{};
+                const float dx = to.x - from.x;
+                const float dy = to.y - from.y;
+                const float dz = to.z - from.z;
+                if (player && dx * dx + dy * dy + dz * dz < BRING_RANGE * BRING_RANGE) {
+                    game::callPapyrusMethod(actor, "MoveTo", static_cast<RE::TESObjectREFR*>(player), dx, dy, dz, false);
+                    ++_broughtHere;
+                    if (_broughtLogged < LOG_FIRST_BROUGHT) {
+                        ++_broughtLogged;
+                        logger::info("ActorSync: {} is on here but wasn't loaded where the host's game has it: moved there, {:.0f} from you",
+                            describe(puppet.ref),
+                            std::sqrt(dx * dx + dy * dy + dz * dz));
+                    }
+                }
+                continue;
+            }
             if (!actor || !actor->Get3D()) {
                 continue;
             }
@@ -364,7 +397,11 @@ namespace fo4vrmp
             if (_turnedOn) {
                 logger::info("ActorSync: turned on {} actors that were off here but on in the host's game", _turnedOn);
             }
+            if (_broughtHere) {
+                logger::info("ActorSync: moved {} actors that weren't loaded here to where the host's game has them", _broughtHere);
+            }
             _turnedOn = 0;
+            _broughtHere = 0;
             _shotSounds = 0;
             _copiesMade = 0;
             _moveEventsTaken = 0;

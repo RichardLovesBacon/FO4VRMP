@@ -63,6 +63,7 @@ namespace fo4vrmp
             bool restrained = false;
             RE::TESFormID actor = 0; // the actor it was restrained on
             bool turnedOn = false; // it was off (disabled) here while the host's game had it, and was turned on
+            std::uint64_t nextBringMs = 0; // when it may next be brought to where the host's game has it
         };
 
         void releasePuppet(Puppet& puppet);
@@ -97,6 +98,8 @@ namespace fo4vrmp
         std::uint64_t _nextHideMs = 0;
         int _copiesMade = 0;
         int _turnedOn = 0; // actors turned on in the last 30 s because the host's game has them
+        int _broughtHere = 0; // actors moved here in the last 30 s: on and alive, but not loaded where the host has them
+        int _broughtLogged = 0;
         // for the log: how the puppets' animations took the motion given
         int _moveEventsTaken = 0;
         int _moveEventsRefused = 0;

@@ -19,6 +19,9 @@ namespace fo4vrmp
             std::string basePlugin = "Fallout4.esm";
             std::uint32_t baseFormId = 0x7;
             bool driveBones = true;
+            // its AI turned off, rather than restrained: a restrained character's game keeps setting its walk
+            // animation's Speed back to 0, so it slides, and keeps putting its weapon away
+            bool aiOff = true;
         };
 
         // Show the other player at `pose`, placing the NPC first if needed; with nothing, remove the NPC. The bones

@@ -44,6 +44,7 @@ namespace fo4vrmp
         shareQuests = section["bShareQuests"].value_or(true);
         returnAfterDeath = section["bReturnAfterDeath"].value_or(true);
         watchSpeech = section["bWatchSpeech"].value_or(true);
+        avatarAiOff = section["bAvatarAIOff"].value_or(true);
         fixHeisenbergInput = section["bFixHeisenbergInput"].value_or(true);
         showShots = section["bShowShots"].value_or(true);
         nameTags = section["bNameTags"].value_or(true);
