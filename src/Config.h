@@ -33,7 +33,6 @@ namespace fo4vrmp
         int smoothingDelayMs = 100;
         bool driveBones = true;
         // the other player's character has its AI turned off rather than being held in place (restrained)
-        bool avatarAiOff = true;
         std::string avatarPlugin = "Fallout4.esm";
         std::uint32_t avatarFormId = 0x7;
         float mirrorDistance = 140.0f;
@@ -44,6 +43,8 @@ namespace fo4vrmp
         bool shareQuests = true;
         // after dying, go back to the other player once the save loads
         bool returnAfterDeath = true;
+        // log who speaks which line (the game's topic info events), read at game start
+        bool watchSpeech = true;
         bool showShots = true;
         bool nameTags = true;
         bool playerMarkers = true;

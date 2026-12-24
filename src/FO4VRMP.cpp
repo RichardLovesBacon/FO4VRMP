@@ -140,8 +140,18 @@ namespace fo4vrmp
         _destruct.registerSink();
         _xp.registerSink();
         _talk.init();
-        _speech.registerSink();
-        _quests.registerSink();
+        // the game's sources of these two are found by Address Library IDs taken from flat Fallout 4 forks, not
+        // confirmed in VR: each can be left out from game start
+        if (g_config.watchSpeech) {
+            _speech.registerSink();
+        } else {
+            logger::info("SpeechWatch: off (bWatchSpeech)");
+        }
+        if (g_config.shareQuests) {
+            _quests.registerSink();
+        } else {
+            logger::info("QuestSync: off (bShareQuests): not listening for quest stages");
+        }
         _plugins.dataLoaded();
         _hands.init();
         if (g_config.shareBuilding) {
@@ -340,7 +350,7 @@ namespace fo4vrmp
 
     RemoteAvatar::Settings FO4VRMP::avatarSettings() const
     {
-        return { .basePlugin = g_config.avatarPlugin, .baseFormId = g_config.avatarFormId, .driveBones = g_config.driveBones, .aiOff = g_config.avatarAiOff };
+        return { .basePlugin = g_config.avatarPlugin, .baseFormId = g_config.avatarFormId, .driveBones = g_config.driveBones };
     }
 
     /**

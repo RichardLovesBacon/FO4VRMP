@@ -82,14 +82,14 @@ page of its in-game menu.
 | `iSendRateHz` | `30` | Pose updates sent per second |
 | `iSmoothingDelayMs` | `100` | How far behind the other player their body moves |
 | `bDriveBones` | `true` | Head and arms follow the headset and controllers |
-| `bAvatarAIOff` | `true` | The other player's character has its AI off instead of being held in place, so it walks instead of sliding |
 | `sAvatarPlugin`, `iAvatarFormID` | `"Fallout4.esm"`, `0x7` | The NPC that stands in for the other player |
 | `fMirrorDistance` | `140.0` | Mirror test: how far in front of you your copy stands |
 | `bShareEnemies` | `true` | Damage and kills on enemies happen in both games |
 | `bShareWorld` | `true` | Items picked up, containers, doors and picked locks change in both games |
 | `bShareBuilding` | `true` | Settlement building: what you build, move or scrap at a workshop changes in both games (read at game start) |
 | `bShareXP` | `true` | The XP for a kill goes to every player |
-| `bShareQuests` | `true` | A stage a Pip-Boy quest reaches is set in the other games, where that quest is running and behind |
+| `bShareQuests` | `true` | A stage a Pip-Boy quest reaches is set in the other games, where that quest is running and behind (off at game start: quest stages aren't listened to) |
+| `bWatchSpeech` | `true` | Log who speaks which line; off at game start, the spoken-line events aren't listened to |
 | `bReturnAfterDeath` | `true` | After you die and a save loads, you are taken back to the other player |
 | `bShowShots` | `true` | A flash and a streak for the other players' shots |
 | `bNameTags` | `true` | The other players' names over their heads |

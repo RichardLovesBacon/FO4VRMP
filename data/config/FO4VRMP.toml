@@ -40,10 +40,6 @@ iSmoothingDelayMs = 100
 # walks and turns.
 bDriveBones = true
 
-# Turn off the AI of the other player's character instead of holding it in place. Held in place, the
-# game keeps stopping its walk animation, so it slides. Takes effect when the character is next placed.
-bAvatarAIOff = true
-
 # The NPC that stands in for the other player: its plugin and its form ID in that plugin.
 # Fallout4.esm 0x7 is the player's own base, so the other player looks like your character.
 sAvatarPlugin = "Fallout4.esm"
@@ -76,6 +72,10 @@ bShareQuests = true
 
 # After you die and the game loads a save, go back to the other player.
 bReturnAfterDeath = true
+
+# Log who speaks which line, for shared dialogue later. Read when the game starts: off, the game's
+# spoken-line events aren't listened to at all. bShareQuests off, likewise, stops listening to quest stages.
+bWatchSpeech = true
 
 # Show the other players' shots: a flash at the gun and a streak where the shot went.
 bShowShots = true
