@@ -34,7 +34,8 @@ options add more:
 | --- | --- | --- |
 | `-WithHeisenberg` | Heisenberg (picking things up with your hands) and FRIK (full body), which it needs | everyone, or no one: see step 6d |
 | `-WithIndexFix` | fholger's `openvr_api.dll`, which makes the game take Index controllers for Oculus Touch ones, for a binding such as FRIK's | whoever plays with Index controllers |
-| `-WithSteamFrame` | SteamFrameControls, which maps the Steam Frame controllers' extra buttons, and its SteamVR binding | whoever plays with Steam Frame controllers, even only sometimes |
+| `-WithSteamFrame` | SteamFrameControls' SteamVR binding for the Steam Frame controllers (not its plugin) | whoever plays with Steam Frame controllers, even only sometimes |
+| `-WithSteamFrameDll` | SteamFrameControls' plugin too (`SteamFrameControls.dll`) | not recommended: with FRIK the controls were better without it |
 | `-WithCreationClub -CreationClub <packs>` | Creation Club packs copied from your own flat Fallout 4 (below) | everyone the same packs, or no one |
 
 For example:
@@ -77,9 +78,10 @@ controller, so a PC used with both Index and Steam Frame controllers sets each u
   binding acts as Touch controllers anyway, so it should be fine, but it hasn't been tried: if the Frame's buttons
   misbehave, set `"enable_oculus_emulation_fix": false` in `fo4_openvr.cfg` in the game folder while you use it.
 - **Steam Frame:** after `-WithSteamFrame`, with the Frame controllers on, choose **Custom**, then **Fallout 4 VR - Steam
-  Frame Controls**, and Save. SteamFrameControls' own settings are in `Data\F4SE\Plugins\SteamFrameControls.ini`.
-  It is new and hasn't been tried with this mod yet: if buttons do odd things, tell me, and try without it
-  (`-Skip SteamFrame` on a fresh install, or move `SteamFrameControls.dll` out of `Data\F4SE\Plugins`).
+  Frame Controls**, and Save. The binding alone makes the game take the Frame controllers for Oculus Touch ones, which
+  FRIK supports. SteamFrameControls' plugin is left out: tried with FRIK, the controls were much better without it. If
+  an earlier install put `SteamFrameControls.dll` and `SteamFrameControls.ini` in `Data\F4SE\Plugins`, move them out
+  (the installer warns when it finds them).
 
 ### Other mods: what has to match
 
@@ -88,7 +90,7 @@ Our mod names everything it shares by the plugin it comes from. So:
 - **Must match on every PC:** anything with a plugin (`.esm`, `.esp`, `.esl`) that adds or changes items, characters,
   enemies, quests or places, the Creation Club packs among them. If one player lacks a plugin, what comes from it is
   missing or out of step for them. When you link, the mod compares your plugins and says what someone lacks (step 6f).
-- **Can differ:** controller bindings and SteamFrameControls, textures and other looks-only mods, sound, ENB and
+- **Can differ:** controller bindings, SteamFrameControls' plugin, textures and other looks-only mods, sound, ENB and
   performance settings, FRIK's settings.
 
 ### Creation Club content from flat Fallout 4 (experimental)
