@@ -368,7 +368,10 @@ namespace fo4vrmp
             return;
         }
         ++_bringTries;
-        logger::info("RemoteAvatar: {:08X} has had no body for {} ms, {:.0f} from you: moved to you", actor->GetFormID(), nowMs - _noBodySinceMs, std::sqrt(dx * dx + dy * dy + dz * dz));
+        logger::info("RemoteAvatar: {:08X} has had no body for {} ms, {:.0f} from you: moved to you",
+            actor->GetFormID(),
+            nowMs - _noBodySinceMs,
+            std::sqrt(dx * dx + dy * dy + dz * dz));
         game::callPapyrusMethod(actor, "MoveTo", static_cast<RE::TESObjectREFR*>(player), dx, dy, dz, false);
     }
 
