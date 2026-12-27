@@ -51,6 +51,8 @@ namespace fo4vrmp
     private:
         RE::Actor* spawn(const net::PoseFrame& pose, const Settings& settings);
         static void placeBody(RE::Actor* actor, const net::PoseFrame& pose);
+        // moves it to the player when it has had no body for a while near them (left in another cell), or places it again
+        void bringIfBodiless(RE::Actor* actor, const net::PoseFrame& pose);
         void driveWalk(RE::Actor* actor, const net::PoseFrame& pose);
         static void driveHead(RE::NiAVObject* root, const net::PoseFrame& pose);
         static void driveArm(RE::NiAVObject* root, const net::PoseFrame& pose, bool right);
@@ -74,5 +76,9 @@ namespace fo4vrmp
         int _speedOverwritten = 0;
         float _topSpeed = 0.0f;
         std::uint64_t _nextWalkLogMs = 0;
+        // since when it has had no body, when to move it to the player next, and how often it was
+        std::uint64_t _noBodySinceMs = 0;
+        std::uint64_t _nextBringMs = 0;
+        int _bringTries = 0;
     };
 }

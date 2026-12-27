@@ -34,6 +34,14 @@ namespace fo4vrmp
         // loses is given back (the host sends that loss to the other player, whose health it is)
         constexpr int EXTRA_HEALTH = 10000;
 
+        // a character with no body this long after it was placed or last moved is moved to the player's cell (as
+        // after a fast travel, where it stays in the cell it was in: its name tag shows, it doesn't), and placed
+        // again after a few of those
+        constexpr std::uint64_t NO_BODY_GRACE_MS = 3000;
+        constexpr std::uint64_t BRING_RETRY_MS = 3000;
+        constexpr int BRINGS_BEFORE_PLACING_AGAIN = 3;
+        constexpr float BRING_RANGE = 8192.0f;
+
         // Turns `node` so its world rotation is `world`, by setting its local rotation under its parent, and updates
         // the world transforms of it and its children
         void setWorldRotation(RE::NiAVObject* node, const net::Quat& world)
@@ -92,6 +100,10 @@ namespace fo4vrmp
         }
 
         placeBody(actor, *pose);
+        bringIfBodiless(actor, *pose);
+        if (!getActor()) {
+            return; // placed again next frame
+        }
         driveWalk(actor, *pose);
         _bonePose = settings.driveBones ? pose : std::nullopt;
     }
@@ -283,6 +295,8 @@ namespace fo4vrmp
         _lastPose.reset();
         _walk.reset();
         _speed = 0.0f;
+        _noBodySinceMs = 0;
+        _bringTries = 0;
     }
 
     void RemoteAvatar::removeStrays(const Settings& settings)
@@ -315,6 +329,47 @@ namespace fo4vrmp
         _lastPose.reset();
         _walk.reset();
         _speed = 0.0f;
+        _noBodySinceMs = 0;
+        _bringTries = 0;
+    }
+
+    void RemoteAvatar::bringIfBodiless(RE::Actor* actor, const net::PoseFrame& pose)
+    {
+        const auto nowMs = GetTickCount64();
+        if (actor->Get3D() || actor->IsDisabled()) {
+            if (_bringTries) {
+                logger::info("RemoteAvatar: {:08X} has its body again, after being moved {} times", actor->GetFormID(), _bringTries);
+            }
+            _noBodySinceMs = 0;
+            _bringTries = 0;
+            return;
+        }
+        if (!_noBodySinceMs) {
+            _noBodySinceMs = nowMs;
+            _nextBringMs = nowMs + NO_BODY_GRACE_MS;
+        }
+        if (nowMs < _nextBringMs) {
+            return;
+        }
+        const auto player = game::getPlayer();
+        if (!player) {
+            return;
+        }
+        const float dx = pose.body.pos.x - player->data.location.x;
+        const float dy = pose.body.pos.y - player->data.location.y;
+        const float dz = pose.body.pos.z - player->data.location.z;
+        if (dx * dx + dy * dy + dz * dz > BRING_RANGE * BRING_RANGE) {
+            return; // too far to be loaded anyway
+        }
+        _nextBringMs = nowMs + BRING_RETRY_MS;
+        if (_bringTries >= BRINGS_BEFORE_PLACING_AGAIN) {
+            logger::info("RemoteAvatar: {:08X} still has no body after being moved {} times: placed again", actor->GetFormID(), _bringTries);
+            despawn();
+            return;
+        }
+        ++_bringTries;
+        logger::info("RemoteAvatar: {:08X} has had no body for {} ms, {:.0f} from you: moved to you", actor->GetFormID(), nowMs - _noBodySinceMs, std::sqrt(dx * dx + dy * dy + dz * dz));
+        game::callPapyrusMethod(actor, "MoveTo", static_cast<RE::TESObjectREFR*>(player), dx, dy, dz, false);
     }
 
     void RemoteAvatar::placeBody(RE::Actor* actor, const net::PoseFrame& pose)

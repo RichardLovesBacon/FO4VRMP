@@ -255,6 +255,7 @@ namespace fo4vrmp
             _remoteWeapon = weapon;
             _remoteGearChanged = false;
             _drawTries = 0;
+            _lastDrawMethod = DrawMethod::None;
             _nextWeaponCheckMs = nowMs + 1000; // equipping takes a moment
         }
 
@@ -264,10 +265,20 @@ namespace fo4vrmp
             _nextWeaponCheckMs = nowMs + 1000;
             if (avatar->GetWeaponMagicDrawn() != _remoteGear->weaponDrawn) {
                 ++_drawMismatches;
-                if (_drawTries < 3) {
+                // the native call first; it hasn't drawn a held-in-place stand-in's weapon yet, so then Papyrus's
+                // DrawWeapon (it can only draw: putting away stays the native call's)
+                if (_drawTries < 2 || (_drawTries < 4 && !_remoteGear->weaponDrawn)) {
                     ++_drawTries;
+                    _lastDrawMethod = DrawMethod::Native;
                     avatar->DrawWeaponMagicHands(_remoteGear->weaponDrawn);
+                } else if (_drawTries < 4) {
+                    ++_drawTries;
+                    _lastDrawMethod = DrawMethod::Papyrus;
+                    game::callPapyrusMethod(avatar, "DrawWeapon");
                 }
+            } else if (_lastDrawMethod != DrawMethod::None) {
+                ++(_lastDrawMethod == DrawMethod::Native ? _drawnByNative : _drawnByPapyrus);
+                _lastDrawMethod = DrawMethod::None;
             }
         }
 
@@ -284,7 +295,14 @@ namespace fo4vrmp
                     _remoteGear->weaponDrawn ? "out" : "away",
                     _drawMismatches);
             }
+            if (_drawnByNative || _drawnByPapyrus) {
+                logger::info("GearSync: the stand-in's weapon matched after asking {} times with DrawWeaponMagicHands, {} times with Papyrus DrawWeapon, in the last 30 s",
+                    _drawnByNative,
+                    _drawnByPapyrus);
+            }
             _drawMismatches = 0;
+            _drawnByNative = 0;
+            _drawnByPapyrus = 0;
         }
     }
 

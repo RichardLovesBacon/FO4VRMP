@@ -58,6 +58,16 @@ namespace fo4vrmp
         // tries at drawing or putting away the stand-in's weapon since the other player's gear last changed: each
         // restarts its animation, so they stop after a few
         int _drawTries = 0;
+        // how the stand-in's weapon was last asked out or away, and how often each way worked, in the last 30 s
+        enum class DrawMethod
+        {
+            None,
+            Native,
+            Papyrus
+        };
+        DrawMethod _lastDrawMethod = DrawMethod::None;
+        int _drawnByNative = 0;
+        int _drawnByPapyrus = 0;
         // times the stand-in's weapon was found out when it should be away, or away when it should be out, in the
         // last 30 s
         int _drawMismatches = 0;
