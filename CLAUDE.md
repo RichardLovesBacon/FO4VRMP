@@ -57,16 +57,30 @@ Behavior in the game is tested by hand, in the game.
 | **Config** | [src/Config.h](src/Config.h) / [.cpp](src/Config.cpp) | The mod's TOML config through `ConfigBase` (global `g_config`), reloaded live      |
 | **net** (plain std) | [src/net/](src/net/) | `Protocol` (wire format), `PoseBuffer` (smoothing), `Session` (ENet link), `MathTypes`, `ArmIK`, `FakePeerScript` (fakepeer's and the mirror test's poses). Built as the `fo4vrmp_net` library from [cmake/net.cmake](cmake/net.cmake) |
 | **LocalPose** | [src/game/LocalPose.h](src/game/LocalPose.h) | Reads the player's pose from the game; `spaceIdOf` |
-| **RemoteAvatar** | [src/game/RemoteAvatar.h](src/game/RemoteAvatar.h) | Places, moves and removes the NPC, drives its Head and arm bones |
+| **RemoteAvatar** | [src/game/RemoteAvatar.h](src/game/RemoteAvatar.h) | Places, moves and removes the NPC, drives its Head and arm bones; one left without a body near the player (in its old cell after a fast travel) is moved to them, and placed again after a few tries |
 | **Convert** | [src/game/Convert.h](src/game/Convert.h) | Game types to pose types; NiMatrix3 is stored transposed from the column-vector form the pose types use |
 | **PlayerOverlay** | [src/game/PlayerOverlay.h](src/game/PlayerOverlay.h) | The other players' shots (flash and streak), name tags and markers, drawn with the framework's overlay layers |
+| **ActorSync** | [src/game/ActorSync.h](src/game/ActorSync.h) | The host's game runs the actors near the players: it sends their states (and the actors it spawned, for copying); the joining game moves its own as puppets, held in place, and brings ones with no body to where the host has them |
+| **EnemySync** | [src/game/EnemySync.h](src/game/EnemySync.h) | Health lost and deaths of actors both games have, given to the same actor in the other game |
+| **SpawnedActors** | [src/game/SpawnedActors.h](src/game/SpawnedActors.h) | Names for the actors a game spawned as it ran (FFxxxxxx): the host's by form ID, mapped to the joining game's copies |
+| **GameActors** | [src/game/GameActors.h](src/game/GameActors.h) | Reading and driving the actors around the player for EnemySync and ActorSync; the stand-ins list; the walk drive (Speed, Direction, move start and stop) |
+| **GearSync** | [src/game/GearSync.h](src/game/GearSync.h) | Each stand-in wears and holds what its player does, draws its weapon with them (the native call, then Papyrus DrawWeapon), and sounds their shots |
+| **WorldSync** | [src/game/WorldSync.h](src/game/WorldSync.h) | What the player does to the world: pickups, containers, doors, harvests, locks, dropped items |
+| **BuildSync** | [src/game/BuildSync.h](src/game/BuildSync.h) | Workshop building: placed, moved and scrapped objects, copied into the other games (CopiedRefs) |
+| **CopiedRefs** | [src/game/CopiedRefs.h](src/game/CopiedRefs.h) | Which of this game's references copy another game's, named by their maker; kept in the co-save |
+| **DestructSync** | [src/game/DestructSync.h](src/game/DestructSync.h) | The player's hits on destructible objects, done to the same object in the other game with DamageObject |
+| **ClockSync** | [src/game/ClockSync.h](src/game/ClockSync.h) | The joining game's time of day and weather kept with the host's |
+| **TalkSync** | [src/game/TalkSync.h](src/game/TalkSync.h) | Who each player talks to: a notification for the others, and the host's game turns the character toward a joined player's stand-in |
+| **HeisenbergSync** | [src/game/HeisenbergSync.h](src/game/HeisenbergSync.h) | Heisenberg's hands: objects stashed, put down, thrown or held by hand, shared |
+| **FormRefs** | [src/game/FormRefs.h](src/game/FormRefs.h) | Naming forms by plugin and form ID so all games agree (`net::FormRef`) |
+| **AddressCheck** | [src/game/AddressCheck.h](src/game/AddressCheck.h) | Whether the Address Library has given IDs, without the lookup that stops the game on a miss |
 | **XpSync** | [src/game/XpSync.h](src/game/XpSync.h) | Kill XP: the player's kills from the death events, their XP measured by `net::XpMeter`, given to the others with RewardPlayerXP |
 | **PluginCheck** | [src/game/PluginCheck.h](src/game/PluginCheck.h) | Each game sends its loaded plugins on linking (PluginList); differences are logged and shown, once per player |
 | **QuestSync** | [src/game/QuestSync.h](src/game/QuestSync.h) | Quest stages from the quest stage events, sent for Pip-Boy quests and set (console SetStage) where the quest runs and is behind |
 | **CombatShare** | [src/game/CombatShare.h](src/game/CombatShare.h) | The host's enemies set on the other players' characters (Papyrus StartCombat), as those aren't in the player's faction |
 | **HeisenbergInputFix** | [src/game/HeisenbergInputFix.h](src/game/HeisenbergInputFix.h) | At game load, skips Heisenberg 0.8.6's input context check, which reads VR's ControlMap at flat offsets and crashes when a flag there is set |
 | **EarlyWalk** | [src/game/EarlyWalk.h](src/game/EarlyWalk.h) | The driven characters' walk Speed and Direction, given in a hook on the characters' animation pre-update (vtable slot 0x16), so the game doesn't overwrite them first |
-| **ShotSounds** | [src/game/ShotSounds.h](src/game/ShotSounds.h) | The other players' and the host's actors' shot sounds: Papyrus Sound.Play, stopped with StopInstance soon after, as an automatic's is a loop |
+| **ShotSounds** | [src/game/ShotSounds.h](src/game/ShotSounds.h) | The other players' and the host's actors' shot sounds: Papyrus Sound.Play, stopped with StopInstance soon after, as an automatic's is a loop (`bStopShotSounds` off: only played) |
 | **SpeechWatch** | [src/game/SpeechWatch.h](src/game/SpeechWatch.h) | Logs who speaks which line (topic info events): the first step to shared dialogue |
 | **fakepeer** | [tools/fakepeer/main.cpp](tools/fakepeer/main.cpp) | A console stand-in for the second player |
 

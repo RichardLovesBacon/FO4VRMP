@@ -271,7 +271,9 @@ in the host's game, they lose health in theirs (the console flashes `DamageActor
 actors this game spawned". It also reports how the walk animations took ("start/stop events taken ... refused" and
 whether "their Speed was kept ... overwritten by the game") and "gunshots of the host's actors sounded"; the host's
 log says how often it read their motion "from their animation's Speed" and how many were "firing". Those lines tell
-me what to change if they still slide.
+me what to change if they still slide. The walking speed is given at the start of each character's animation update,
+through a hook in the game (`bEarlyWalkSpeed`): the log says "EarlyWalk: hooked the characters' animation pre-update"
+once, and every 30 seconds how many updates were given it first. If it says "not hooked", send that line.
 
 The stand-in for the other player is removed when the link drops, and it stays put through a pause (a load screen)
 rather than being placed again. Copies left by an earlier version, or kept in a save made while linked, are removed
@@ -387,6 +389,25 @@ All of you rebuild first: this version speaks protocol 17.
 
 `bShareQuests` and `bReturnAfterDeath` turn the quest and death parts off.
 
+### Step 6g: walking, the stand-in's gun, sounds, fast travel
+
+All of you rebuild first. The switches named here are in Mods Config FO4 VR and `FO4VRMP.toml`, and take effect live.
+
+1. Walk and run near each other, and near the host's settlers or enemies: their legs should walk, not slide. Both
+   logs say "after the animation update its Speed was kept N times, overwritten by the game M times" every 30
+   seconds: M should be far smaller than N. If the game crashes while someone walks, turn `bEarlyWalkSpeed` off and
+   send the crash log.
+2. Draw your gun: the other player should see it in your character's hands. The log says "GearSync: the stand-in's
+   weapon matched after asking ..." with how many times each way was needed (the game's own draw call, or Papyrus's
+   `DrawWeapon`), or "was away when the other player's was out" when neither drew it.
+3. Fire an automatic weapon (a minigun, a submachine gun) and stop: its sound should stop soon after you do. A log
+   line "ShotSounds: ... gave no playback instance back" means it can't be stopped: send it. If the game crashes when
+   someone fires, turn `bStopShotSounds` off (the sounds then play as before, and a minigun's keeps going).
+4. Fast travel to the same place, one after the other: within a few seconds each should see the other's character,
+   not only their name tag. The log says "RemoteAvatar: ... has had no body for N ms ... moved to you" and then "has
+   its body again". If it says "placed again", the move didn't work and it was placed anew.
+5. Fire a gun a few metres away: the shot's streak or bolt should fly at its real speed, not in slow motion.
+
 ### Step 7: shared building
 
 At a settlement, one of you opens the workshop and builds something (a wall, a bed, a turret), moves something, then
@@ -416,3 +437,5 @@ scrapping something built before still reaches the other game.
 - Their character is placed in your world. The mod takes it out while the game saves, and removes any copy an older
   save kept when you come near it.
 - Hands follow the controllers' positions, not yet their rotation, and fingers don't move.
+- The other player's character is held in place, so the game may still stop its walk animation (it slides) or put its
+  gun away. Turning its AI off (`bAvatarAIOff`) let it walk, but in one test it then wasn't seen at all.
